@@ -5409,7 +5409,10 @@ html.light .hub-bottom-nav {
 /* ─── PAGE TRANSITIONS ─────────────────────────────── */
 .hub-page-transition {
   opacity: 1;
-  transform: translateY(0);
+  /* Keep the resting state at `none`, not translateY(0): any non-none transform
+     makes this element the containing block for position:fixed descendants,
+     so the hub FAB would scroll away with the content instead of the viewport. */
+  transform: none;
   transition: opacity 250ms ease, transform 250ms ease;
 }
 .hub-page-transition.transitioning-out {
@@ -5422,7 +5425,7 @@ html.light .hub-bottom-nav {
 }
 .hub-page-transition.transitioning-in.active {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 }
 
 /* ─── RESPONSIVE ANIMATIONS ───────────────────────────── */
