@@ -12079,6 +12079,50 @@ function setupHubEditEvents() {
     }
   });
 
+  function _hubRemoveEmptyEditRow(field, idx, span) {
+    var removed = false;
+    var blank = function(v) { return !String(v == null ? '' : v).trim(); };
+    if (!isNaN(idx)) {
+      if (field === 'goals' && blank(hubContent.goals[idx])) { hubContent.goals.splice(idx, 1); removed = true; }
+      else if (field === 'priorities' && blank(hubContent.priorities[idx])) { hubContent.priorities.splice(idx, 1); removed = true; }
+      else if (field === 'todos' && hubContent.todos[idx] && blank(hubContent.todos[idx].text)) { hubContent.todos.splice(idx, 1); removed = true; }
+      else if (field === 'todayTodos') {
+        var _ttList = _todayTodosItems();
+        if (_ttList[idx] && blank(_ttList[idx].text)) { _ttList.splice(idx, 1); removed = true; }
+      }
+      else if (field === 'habits' && blank(hubContent.habits[idx])) { hubContent.habits.splice(idx, 1); removed = true; }
+      else if (field === 'homework' && hubContent.homework[idx] && blank(hubContent.homework[idx].text)) { hubContent.homework.splice(idx, 1); removed = true; }
+      else if ((field === 'links-label' || field === 'links-url') && hubContent.links[idx]
+               && blank(hubContent.links[idx].label) && blank(hubContent.links[idx].url)) {
+        hubContent.links.splice(idx, 1); removed = true;
+      }
+      else if ((field === 'reading-title' || field === 'reading-author') && hubContent.reading[idx]
+               && blank(hubContent.reading[idx].title) && blank(hubContent.reading[idx].author)) {
+        hubContent.reading.splice(idx, 1); removed = true;
+      }
+    }
+    if (field === 'study-subject') {
+      var _es = _findStudy(span.dataset.sid);
+      if (_es.sj && blank(_es.sj.name) && !(_es.sj.chapters || []).length) {
+        var _esAll = _ensureStudy(), _esIdx = _esAll.indexOf(_es.sj);
+        if (_esIdx !== -1) { _esAll.splice(_esIdx, 1); removed = true; }
+      }
+    } else if (field === 'study-chapter') {
+      var _ec = _findStudy(span.dataset.sid, span.dataset.cid);
+      if (_ec.sj && _ec.ch && blank(_ec.ch.name) && !(_ec.ch.items || []).length) {
+        var _ecIdx = _ec.sj.chapters.indexOf(_ec.ch);
+        if (_ecIdx !== -1) { _ec.sj.chapters.splice(_ecIdx, 1); removed = true; }
+      }
+    } else if (field === 'study-item') {
+      var _ei = _findStudy(span.dataset.sid, span.dataset.cid, span.dataset.iid);
+      if (_ei.ch && _ei.it && blank(_ei.it.text)) {
+        var _eiIdx = _ei.ch.items.indexOf(_ei.it);
+        if (_eiIdx !== -1) { _ei.ch.items.splice(_eiIdx, 1); removed = true; }
+      }
+    }
+    if (removed) { saveHubContent(); renderHubBento(); }
+  }
+
   document.addEventListener('blur', function(e) {
     const span = e.target.closest('[data-edit]');
     if (!span) return;
@@ -12130,6 +12174,10 @@ function setupHubEditEvents() {
       if (!hubContent.reading[idx]) hubContent.reading[idx] = { title: '', author: '', done: false };
       hubContent.reading[idx].author = span.textContent.trim();
       saveHubContent();
+    }
+    if (!span.textContent.trim() && field !== 'today') {
+      var _emptySpan = span;
+      setTimeout(function() { _hubRemoveEmptyEditRow(field, idx, _emptySpan); }, 0);
     }
   }, true);
 
