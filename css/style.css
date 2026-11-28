@@ -14238,6 +14238,13 @@ html.edit-mode .gal-canvas .gal-item:hover {
 .w-note-ico-split { width: 24px; height: 24px; border-radius: 7px; }
 .w-note-ico-split-lg { width: 32px; height: 32px; border-radius: 9px; }
 
+/* The wrapper carries the same layout id as the body it contains, so it must
+   stay a plain block. Otherwise the wrapper becomes a one-column grid and
+   every app tile / split pane stacks inside it. */
+.w-notes-wrap.w-notes-appgrid,
+.w-notes-wrap.w-notes-rail,
+.w-notes-wrap.w-notes-split { display: block; padding-inline: 0; }
+
 .w-notes-appgrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -14315,14 +14322,14 @@ html.edit-mode .gal-canvas .gal-item:hover {
 
 .w-notes-split {
   display: grid;
-  grid-template-columns: minmax(0, 168px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 96px) minmax(0, 1fr);
   gap: 10px;
   min-height: 0;
   padding-inline: var(--w-pad-x, 12px);
 }
 .w-notes-split-icons {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   align-content: start;
   padding-right: 9px;
@@ -14357,8 +14364,8 @@ html.edit-mode .gal-canvas .gal-item:hover {
 }
 .w-notes-split-read { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .w-notes-split-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.w-note-split-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .w-note-split-title {
-  flex: 1 1 auto;
   min-width: 0;
   font-size: 0.78rem;
   font-weight: 700;
@@ -14378,8 +14385,12 @@ html.edit-mode .gal-canvas .gal-item:hover {
   font-size: 0.58rem;
   cursor: pointer;
 }
+.w-note-split-edit svg { width: 12px; height: 12px; }
 .w-note-split-edit:hover { color: var(--text-primary); border-color: var(--border-color); }
 .w-notes-split-body { min-width: 0; font-size: 0.68rem; color: var(--text-primary); line-height: 1.55; }
+/* the cards style truncates a body to one line; the reading pane must wrap */
+.w-notes-split-body .w-note-txt { white-space: normal; overflow: visible; text-overflow: clip; }
+.w-notes-split-body .w-note-line { align-items: flex-start; }
 
 /* ── roominess — a tall tile with little content ───────────────────────── */
 /* A bento tile is resizable, so it is routinely taller than its notes. Left as
