@@ -17507,3 +17507,79 @@ img[data-image-id][src=""], video[data-image-id][src=""] { display: none !import
 .cd-empty { align-items: center; justify-content: center; gap: 2px; text-align: center; }
 .cd-empty-title { font-size: var(--w-label); font-weight: 600; color: var(--text-secondary); }
 .cd-empty-hint { font-size: var(--w-meta); color: var(--text-tertiary); }
+
+/* ── Polished text fields ─────────────────────────────────────
+   One consistent shape for every bordered text box: soft surface fill,
+   generous hit area, quiet placeholder, single gentle focus ring. Widget
+   cards use a tighter scale so 280px bubbles don't overflow. */
+.input, .select, .textarea,
+.form-input, .set-input, .set-select,
+.sl-input, .sl-textarea, .accpop-input,
+.hub-edit-popup input, .hub-edit-popup select, .hub-edit-popup textarea,
+.image-picker-browse-bar input,
+.sp-add-row input, .sp-search-row input,
+.month-mission-editor textarea,
+.fr-add-input, .chat-input,
+.fin-form-stack input, .fin-form-stack select,
+.fin-piggy-input, .fin-wallet-input,
+.gl-card-add-input, .gj-input,
+.gl-edit-popup input, .gl-edit-popup select, .gl-edit-popup textarea,
+.ad-raw-input, .pw-gate-input, .auth-input,
+.cat-edit-field input[type="text"] {
+  box-sizing: border-box;
+  padding: 10px 12px !important;
+  border-radius: 11px !important;
+  background: var(--surface-container-low) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+}
+.w-alarm-time-input, .w-alarm-label-input, .w-alarm-mini-select,
+.w-today-add-input, .w-bg-input, .w-sv-input,
+.w-gh-input, .weather-loc-input,
+.w-cd-date-input, .wp-input, .wl-input, .wl-sel,
+.sleep-target-field input, .sch-sc-bar-add-input {
+  box-sizing: border-box;
+  padding: 6px 9px !important;
+  border-radius: 8px !important;
+  background: var(--surface-container-high) !important;
+  transition: border-color 150ms ease, box-shadow 150ms ease !important;
+}
+.w-alarm-compact .w-alarm-label-input { padding: 4px 8px !important; }
+.sp-rename-input, .tag-column-name-input, .sch-chip-rename-input {
+  padding: 4px 7px !important;
+  border-radius: 7px !important;
+  background: var(--surface-container-high) !important;
+}
+.input:focus, .select:focus, .textarea:focus,
+.form-input:focus, .set-input:focus, .set-select:focus,
+.sl-input:focus, .sl-textarea:focus, .accpop-input:focus,
+.hub-edit-popup input:focus, .hub-edit-popup select:focus, .hub-edit-popup textarea:focus,
+.image-picker-browse-bar input:focus,
+.sp-add-row input:focus, .sp-search-row input:focus,
+.month-mission-editor textarea:focus,
+.fr-add-input:focus, .chat-input:focus,
+.fin-form-stack input:focus, .fin-form-stack select:focus,
+.fin-piggy-input:focus, .fin-wallet-input:focus,
+.gl-card-add-input:focus, .gj-input:focus,
+.gl-edit-popup input:focus, .gl-edit-popup select:focus, .gl-edit-popup textarea:focus,
+.ad-raw-input:focus, .pw-gate-input:focus, .auth-input:focus,
+.cat-edit-field input[type="text"]:focus,
+.w-alarm-time-input:focus, .w-alarm-label-input:focus, .w-alarm-mini-select:focus,
+.w-today-add-input:focus, .w-bg-input:focus, .w-sv-input:focus,
+.w-gh-input:focus, .weather-loc-input:focus,
+.w-cd-date-input:focus, .wp-input:focus, .wl-input:focus, .wl-sel:focus,
+.sleep-target-field input:focus, .sch-sc-bar-add-input:focus {
+  outline: none !important;
+  border-color: var(--border-focus) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 13%, transparent) !important;
+}
+.input::placeholder, .textarea::placeholder,
+.form-input::placeholder, .set-input::placeholder,
+.sl-input::placeholder, .sl-textarea::placeholder, .accpop-input::placeholder,
+.fr-add-input::placeholder, .chat-input::placeholder,
+.fin-form-stack input::placeholder, .gl-card-add-input::placeholder, .gj-input::placeholder,
+.auth-input::placeholder, .w-alarm-label-input::placeholder,
+.w-today-add-input::placeholder, .w-gh-input::placeholder, .weather-loc-input::placeholder,
+.wp-input::placeholder, .wl-input::placeholder, .sleep-target-field input::placeholder {
+  color: var(--text-tertiary) !important;
+  opacity: 0.8 !important;
+}
