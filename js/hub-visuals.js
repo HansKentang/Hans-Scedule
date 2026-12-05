@@ -3176,8 +3176,8 @@ function renderHubBento() {
           const secDeg = secNum * 6;
           clockFaceHTML = `<div class="clock-face clock-analog" data-clock-uid="${uid}" data-clock-style="analog">
             <svg class="clock-analog-svg" viewBox="0 0 100 100">
-              <circle cx="50" cy="50" r="47" fill="none" stroke="var(--border-color)" stroke-width="1.6"/>
-              <circle cx="50" cy="50" r="44" fill="none" stroke="var(--border-subtle)" stroke-width="0.6"/>
+              <circle cx="50" cy="50" r="47" fill="none" stroke="var(--border-color)" stroke-width="0.8"/>
+              <circle cx="50" cy="50" r="44" fill="none" stroke="var(--border-subtle)" stroke-width="0.3"/>
               ${[0,30,60,90,120,150,180,210,240,270,300,330].map(function(d){var r=44;var x=50+r*Math.sin(d*Math.PI/180);var y=50-r*Math.cos(d*Math.PI/180);return '<line x1="'+(50+40*Math.sin(d*Math.PI/180))+'" y1="'+(50-40*Math.cos(d*Math.PI/180))+'" x2="'+x+'" y2="'+y+'" stroke="var(--text-tertiary)" stroke-width="'+(d%90===0?'1.2':'0.5')+'" stroke-linecap="round"/>'}).join('')}
               <line x1="50" y1="50" x2="50" y2="22" stroke="var(--text-primary)" stroke-width="2.5" stroke-linecap="round" class="clock-hour-hand" style="transform:rotate(${hourDeg}deg);transform-origin:50px 50px"/>
               <line x1="50" y1="50" x2="50" y2="14" stroke="var(--text-primary)" stroke-width="1.5" stroke-linecap="round" class="clock-min-hand" style="transform:rotate(${minDeg}deg);transform-origin:50px 50px"/>
