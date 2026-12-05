@@ -1086,6 +1086,7 @@ var WIDGET_STYLES = {
   focuslog:   { list: FOCUS_STYLE_LIST,    get: _getFocusStyle,    set: _setFocusStyle },
   progress:   { list: PROG_STYLE_LIST,     get: _getProgStyle,     set: _setProgStyle },
   exams:      { list: EXAMS_STYLE_LIST,    get: _getExamsStyle,    set: _setExamsStyle },
+  countdown:  { list: CD_STYLE_LIST,       get: _getCdStyle,       set: _setCdStyle },
   timer:      { list: TIMER_STYLE_LIST,    get: _getTimerStyle,    set: _setTimerStyle },
   pomodoro:   { list: POMO_STYLE_LIST,     get: _getPomoStyle,     set: _setPomoStyle },
   weekplan:   { list: WEEKPLAN_STYLE_LIST, get: _getWeekplanStyle, set: _setWeekplanStyle },
@@ -1118,6 +1119,7 @@ var STYLE_LABELS = {
   grades:     { bars: 'Bars', table: 'Table', cards: 'Subject cards' },
   attendance: { list: 'List', split: 'On track / at risk', heat: 'Dot grid' },
   exams:      { countdown: 'Countdown', list: 'List', board: 'Board' },
+  countdown:  { hero: 'Hero', tearoff: 'Tear-off', flip: 'Flip', ring: 'Ring', timeline: 'Timeline', minimal: 'Minimal' },
   flashcards: { card: 'Study card', list: 'Deck list', board: 'Deck cards' },
   notes:      { default: 'Cards', compact: 'Compact', lined: 'Lined', sticky: 'Sticky', minimal: 'Minimal', appgrid: 'App grid', rail: 'Icon rail', split: 'Split view' }
 };
@@ -5661,7 +5663,7 @@ function renderHubBento() {
       menu.innerHTML =
         '<div class="hub-menu-panel-label">Widget</div>' +
         _zoomHtml +
-        (hubEditMode ? '<button class="hub-menu-panel-item" data-action="style" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>Style</button>' +
+        ((hubEditMode && _zoomItem && WIDGET_STYLES[_zoomItem.t]) ? '<button class="hub-menu-panel-item" data-action="style" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>Style</button>' +
         '<button class="hub-menu-panel-item" data-action="duplicate" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Duplicate</button>' +
         '<button class="hub-menu-panel-item hub-menu-panel-item-danger" data-action="remove" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Remove</button>' : _styleHtml);
       grid.appendChild(menu);
