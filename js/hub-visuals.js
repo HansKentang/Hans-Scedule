@@ -473,11 +473,95 @@ function _getQuoteStyle(uid) { return _quoteStyles[uid] || 'default'; }
 function _setQuoteStyle(uid, style) { _quoteStyles[uid] = style; try { localStorage.setItem(QUOTE_STYLES_KEY, JSON.stringify(_quoteStyles)); } catch(e) {} }
 
 const CD_STYLES_KEY = 'haven-cd-styles';
-const CD_STYLE_LIST = ['default','cards','minimal'];
+const CD_STYLE_LIST = ['hero','tearoff','flip','ring','timeline','minimal'];
+/* Saved canvases still carry the old ids; map them instead of dropping the
+   user's choice on the floor. */
+const CD_LEGACY_STYLES = { default: 'hero', cards: 'timeline' };
 let _cdStyles = {};
 try { _cdStyles = JSON.parse(localStorage.getItem(CD_STYLES_KEY) || '{}'); } catch(e) {}
-function _getCdStyle(uid) { return _cdStyles[uid] || 'default'; }
+function _getCdStyle(uid) {
+  var v = _cdStyles[uid] || 'hero';
+  if (CD_STYLE_LIST.indexOf(v) !== -1) return v;
+  return CD_LEGACY_STYLES[v] || 'hero';
+}
 function _setCdStyle(uid, style) { _cdStyles[uid] = style; try { localStorage.setItem(CD_STYLES_KEY, JSON.stringify(_cdStyles)); } catch(e) {} }
+
+/* One date, one truth. Everything below reads this, so the hero, the rows and
+   the colour bands can never disagree about how many days are left. */
+function _cdInfo(c) {
+  var now = new Date();
+  var raw = c && c.date ? String(c.date) : '';
+  var target = raw ? new Date(raw + 'T00:00:00') : null;
+  if (!target || isNaN(target.getTime())) {
+    return { ok:false, state:'none', tone:'ok', days:0, ms:0, value:'--', unit:'', sub:'', compact:'--', target:null };
+  }
+  var ms = target.getTime() - now.getTime();
+  var sameDay = target.toDateString() === now.toDateString();
+  var days = Math.ceil(ms / 86400000);
+  var state, tone;
+  if (ms <= 0 && !sameDay) { state = 'passed'; tone = 'passed'; }
+  else if (sameDay) { state = 'today'; tone = 'hot'; }
+  else if (ms <= 86400000) { state = 'hours'; tone = 'hot'; }
+  else if (days <= 3) { state = 'soon'; tone = 'hot'; }
+  else if (days <= 7) { state = 'week'; tone = 'warm'; }
+  else { state = 'far'; tone = 'ok'; }
+
+  var value, unit, sub, compact;
+  if (state === 'hours' || state === 'today') {
+    /* Today counts to the end of the day, not to a midnight that already
+       passed — otherwise "today" would render as "passed" at 00:01. */
+    var end = new Date(now); end.setHours(24, 0, 0, 0);
+    var left = state === 'today' ? end.getTime() - now.getTime() : ms;
+    var totalMin = Math.max(0, Math.floor(left / 60000));
+    var h = Math.floor(totalMin / 60), m = totalMin % 60;
+    value = String(h);
+    unit = h === 1 ? 'hour' : 'hours';
+    sub = m + 'm';
+    compact = state === 'today' ? ('Today · ' + h + 'h') : (h + 'h ' + m + 'm');
+  } else if (state === 'passed') {
+    var ago = Math.max(1, Math.abs(days));
+    value = String(ago);
+    unit = ago === 1 ? 'day ago' : 'days ago';
+    sub = '';
+    compact = value + ' ' + unit;
+  } else {
+    value = String(days);
+    unit = days === 1 ? 'day' : 'days';
+    sub = '';
+    compact = value + ' ' + unit;
+  }
+  return { ok:true, state:state, tone:tone, days:days, ms:ms, value:value, unit:unit, sub:sub, compact:compact, target:target };
+}
+/* Sorted by nearest date, with passed events last. The original array index
+   rides along so data-cd-label / data-cd-date / data-del keep pointing at the
+   right record. */
+function _cdList() {
+  var arr = Array.isArray(hubContent.countdown) ? hubContent.countdown : [];
+  return arr.map(function(c, i) {
+    return { c:c, i:i, info:_cdInfo(c) };
+  }).sort(function(a, b) {
+    if (a.info.state === 'passed' && b.info.state !== 'passed') return 1;
+    if (b.info.state === 'passed' && a.info.state !== 'passed') return -1;
+    var at = a.info.target ? a.info.target.getTime() : Infinity;
+    var bt = b.info.target ? b.info.target.getTime() : Infinity;
+    return at - bt;
+  });
+}
+function _cdDateLabel(d) {
+  if (!d) return '';
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return months[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+}
+function _cdEditorRow(it, cls) {
+  return '<div class="cd-edit-row' + (cls ? ' ' + cls : '') + '">'
+    + '<input class="w-cd-label-input" data-cd-label="' + it.i + '" value="' + escapeHtml(it.c.label || '') + '" placeholder="Event name">'
+    + '<input type="date" class="w-cd-date-input" data-cd-date="' + it.i + '" value="' + escapeHtml(it.c.date || '') + '">'
+    + '<button class="hub-edit-item-btn del" data-del="countdown" data-idx="' + it.i + '">\u00D7</button>'
+    + '</div>';
+}
+function _cdName(it) {
+  return '<span class="cd-name">' + escapeHtml(it.c.label || 'Untitled event') + '</span>';
+}
 
 const PRI_STYLES_KEY = 'haven-pri-styles';
 const PRI_STYLE_LIST = ['list','rank','split','timeline','chips','board'];
@@ -3868,39 +3952,80 @@ function renderHubBento() {
         </div>`;
       }
       case 'countdown': {
-        var _cds = hubContent.countdown || [];
         var _cdStyle = _getCdStyle(uid);
-        var _cdItems = _cds.map(function(c, i) {
-          var _target = new Date(c.date + 'T00:00:00');
-          var _now = new Date();
-          var _diff = Math.ceil((_target - _now) / (1000*60*60*24));
-          var _cls = _diff <= 0 ? ' passed' : _diff <= 7 ? ' soon' : '';
-          var _labelHtml = isEdit
-            ? '<input class="w-cd-label-input" data-cd-label="' + i + '" value="' + e(c.label) + '" placeholder="Event name">'
-            : '<span class="w-cd-label">' + e(c.label) + '</span>';
-          var _dateHtml = isEdit
-            ? '<input type="date" class="w-cd-date-input" data-cd-date="' + i + '" value="' + e(c.date) + '">'
-            : '<span class="w-cd-days">' + (_diff <= 0 ? 'Today!' : _diff + ' days') + '</span>';
-          return '<div class="w-cd-item' + _cls + '">' + _labelHtml + _dateHtml + (isEdit ? '<button class="hub-edit-item-btn del" data-del="countdown" data-idx="' + i + '">\u00D7</button>' : '') + '</div>';
-        }).join('');
+        var _cdAll = _cdList();
+        var _cdFirst = _cdAll[0];
         var _cdBody = '';
-        if (_cdStyle === 'cards') {
-          _cdBody = '<div class="w-cd-cards">' + _cds.map(function(c, i) {
-            var _target = new Date(c.date + 'T00:00:00');
-            var _diff = Math.ceil((_target - new Date()) / (1000*60*60*24));
-            var _cls = _diff <= 0 ? ' w-cd-card-passed' : _diff <= 7 ? ' w-cd-card-soon' : '';
-            return '<div class="w-cd-card' + _cls + '"><span class="w-cd-card-num">' + (_diff <= 0 ? '0' : _diff) + '</span><span class="w-cd-card-label">' + e(c.label) + '</span>' + (isEdit ? '<button class="hub-edit-item-btn del" data-del="countdown" data-idx="' + i + '">×</button>' : '') + '</div>';
+
+        if (!_cdFirst) {
+          _cdBody = '<div class="cd-wrap cd-empty"><span class="cd-empty-title">No countdowns</span><span class="cd-empty-hint">Add a name and a date to start counting.</span></div>';
+        } else if (_cdStyle === 'timeline') {
+          _cdBody = '<div class="cd-wrap cd-timeline">' + _cdAll.slice(0, 8).map(function(it) {
+            if (isEdit) return _cdEditorRow(it, 'cd-tl-edit');
+            return '<div class="cd-tl-row cd-tone-' + it.info.tone + '">'
+              + '<span class="cd-tl-dot"></span>' + _cdName(it)
+              + '<span class="cd-tl-val">' + e(it.info.compact) + '</span></div>';
           }).join('') + '</div>';
         } else if (_cdStyle === 'minimal') {
-          _cdBody = '<div class="w-list w-list-compact">' + _cds.map(function(c, i) {
-            var _target = new Date(c.date + 'T00:00:00');
-            var _diff = Math.ceil((_target - new Date()) / (1000*60*60*24));
-            var _cls = _diff <= 0 ? ' w-item-done' : '';
-            return '<div class="w-item w-item-compact' + _cls + '"><span class="w-cd-mini-label">' + e(c.label) + '</span><span class="w-cd-mini-days">' + (_diff <= 0 ? 'Today' : _diff + 'd') + '</span>' + (isEdit ? '<button class="hub-edit-item-btn del" data-del="countdown" data-idx="' + i + '">×</button>' : '') + '</div>';
-          }).join('') + '</div>';
+          _cdBody = '<div class="cd-wrap cd-minimal cd-tone-' + _cdFirst.info.tone + '">'
+            + (isEdit ? _cdEditorRow(_cdFirst) : '<span class="cd-min-name">' + e(_cdFirst.c.label || 'Untitled event') + '</span><span class="cd-min-val">' + e(_cdFirst.info.compact) + '</span>')
+            + '</div>';
+        } else if (_cdStyle === 'tearoff') {
+          _cdBody = '<div class="cd-wrap cd-tear cd-tone-' + _cdFirst.info.tone + '">'
+            + '<div class="cd-tear-page"><span class="cd-tear-mon">' + (_cdFirst.info.target ? ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][_cdFirst.info.target.getMonth()] : '--') + '</span>'
+            + '<span class="cd-tear-day">' + (_cdFirst.info.target ? _cdFirst.info.target.getDate() : '--') + '</span></div>'
+            + '<div class="cd-tear-info">'
+            + (isEdit ? _cdEditorRow(_cdFirst) : '<span class="cd-tear-name">' + e(_cdFirst.c.label || 'Untitled event') + '</span>')
+            + '<span class="cd-tear-val">' + e(_cdFirst.info.value + ' ' + _cdFirst.info.unit) + '</span>'
+            + (isEdit ? '' : '<span class="cd-tear-date">' + e(_cdDateLabel(_cdFirst.info.target)) + '</span>')
+            + '</div></div>';
+        } else if (_cdStyle === 'flip') {
+          var _cdHours = _cdFirst.info.state === 'hours' || _cdFirst.info.state === 'today';
+          var _cdCard = function(ch) { return '<span class="cd-flip-d">' + e(ch) + '</span>'; };
+          var _cdCards;
+          if (_cdHours) {
+            var _cdHH = String(_cdFirst.info.value).padStart(2, '0');
+            var _cdMM = String(parseInt(_cdFirst.info.sub, 10) || 0).padStart(2, '0');
+            _cdCards = _cdHH.split('').map(_cdCard).join('')
+              + '<span class="cd-flip-sep">:</span>'
+              + _cdMM.split('').map(_cdCard).join('');
+          } else {
+            _cdCards = String(_cdFirst.info.value).split('').map(_cdCard).join('');
+          }
+          _cdBody = '<div class="cd-wrap cd-flip cd-tone-' + _cdFirst.info.tone + '">'
+            + '<div class="cd-flip-cards">' + _cdCards + '</div>'
+            + '<span class="cd-flip-unit">' + (_cdHours ? 'hours · minutes' : _cdFirst.info.unit) + '</span>'
+            + (isEdit ? _cdEditorRow(_cdFirst) : '<span class="cd-flip-name">' + e(_cdFirst.c.label || 'Untitled event') + '</span>')
+            + '</div>';
+        } else if (_cdStyle === 'ring') {
+          var _cdPct = _cdFirst.info.ms > 0 ? Math.max(0, Math.min(1, 1 - (_cdFirst.info.ms / (30 * 86400000)))) : 1;
+          var _cdCirc = 326.73;
+          _cdBody = '<div class="cd-wrap cd-ring cd-tone-' + _cdFirst.info.tone + '">'
+            + '<div class="cd-ring-face"><svg viewBox="0 0 120 120">'
+            + '<circle class="cd-ring-bg" cx="60" cy="60" r="52"/>'
+            + '<circle class="cd-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="' + _cdCirc + '" stroke-dashoffset="' + (_cdCirc - _cdCirc * _cdPct).toFixed(2) + '"/>'
+            + '</svg><div class="cd-ring-center"><span class="cd-ring-num">' + e(_cdFirst.info.value) + '</span><span class="cd-ring-unit">' + e(_cdFirst.info.unit) + '</span></div></div>'
+            + '<div class="cd-ring-side">'
+            + (isEdit ? _cdEditorRow(_cdFirst) : '<span class="cd-ring-name">' + e(_cdFirst.c.label || 'Untitled event') + '</span>')
+            + (isEdit ? '' : '<span class="cd-ring-date">' + e(_cdDateLabel(_cdFirst.info.target)) + '</span>')
+            + '</div></div>';
         } else {
-          _cdBody = '<div class="w-list">' + (_cdItems || '<div style="color:var(--text-tertiary);font-size:0.65rem;text-align:center;padding:8px 0">No events yet</div>') + '</div>';
+          var _cdNext = '';
+          if (!isEdit && clampH >= 240 && _cdAll.length > 1) {
+            _cdNext = '<div class="cd-next">' + _cdAll.slice(1, 3).map(function(it) {
+              return '<div class="cd-next-row cd-tone-' + it.info.tone + '"><span class="cd-next-dot"></span><span class="cd-next-name">' + e(it.c.label || 'Untitled event') + '</span><span class="cd-next-val">' + e(it.info.compact) + '</span></div>';
+            }).join('') + '</div>';
+          }
+          _cdBody = '<div class="cd-wrap cd-hero cd-tone-' + _cdFirst.info.tone + '">'
+            + '<div class="cd-hero-main">'
+            + '<div class="cd-hero-top">' + (isEdit ? _cdEditorRow(_cdFirst) : _cdName(_cdFirst)) + '</div>'
+            + '<div class="cd-hero-figure"><span class="cd-hero-num">' + e(_cdFirst.info.value) + '</span>'
+            + '<span class="cd-hero-unit">' + e(_cdFirst.info.unit) + '</span>'
+            + (_cdFirst.info.sub ? '<span class="cd-hero-sub">' + e(_cdFirst.info.sub) + '</span>' : '') + '</div>'
+            + (isEdit ? '' : '<span class="cd-hero-date">' + e(_cdDateLabel(_cdFirst.info.target)) + '</span>')
+            + '</div>' + _cdNext + '</div>';
         }
+
         return `<div class="bento-bubble" data-bubble="${uid}" style="${dimStyle};background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">
           ${editUI}
           <div class="w-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 8 10"/></svg><span>Countdown</span></div>

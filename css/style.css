@@ -17381,3 +17381,129 @@ img[data-image-id], video[data-image-id] { opacity: 0; transition: opacity 550ms
 img[data-image-id][src=""], video[data-image-id][src=""] { display: none !important; }img[data-image-id].img-ready, video[data-image-id].img-ready { opacity: 1 !important; }
 /* ─── FLOATING FOCUS TIMER ─────────────────────────────── */
 .fp-footer-btn{display:inline-flex !important;align-items:center;gap:4px;}
+
+/* ═══════════════════════════════════════════════════════════════════
+   COUNTDOWN — SIX DESIGNS
+   One date model drives all six: `_cdInfo()` in hub-visuals.js decides
+   days vs hours, and the tone class below only paints that decision.
+   R4: colour is state — green far, amber inside a week, red inside three
+   days, muted once passed. The tile itself never turns red.
+   ═══════════════════════════════════════════════════════════════════ */
+.bento-scroll:has(> .cd-wrap) { display: flex; flex-direction: column; }
+.bento-scroll > .cd-wrap {
+  flex: 1 1 auto; min-height: 0;
+  padding-left: var(--w-pad-x); padding-right: var(--w-pad-x);
+}
+.cd-wrap {
+  --cd-ok: #10b981;
+  --cd-warm: #f59e0b;
+  --cd-hot: #ef4444;
+  display: flex; flex-direction: column; min-height: 0;
+  color: var(--text-primary);
+}
+.cd-tone-ok { --cd-tone: var(--cd-ok); }
+.cd-tone-warm { --cd-tone: var(--cd-warm); }
+.cd-tone-hot { --cd-tone: var(--cd-hot); }
+.cd-tone-passed { --cd-tone: var(--text-tertiary); }
+
+.cd-name {
+  display: block; min-width: 0; font-size: var(--w-label); font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ── 1 · HERO — the nearest date owns the tile ─────────────── */
+.cd-hero { gap: 7px; }
+.cd-hero-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  justify-content: center; gap: 2px; }
+.cd-hero-top { display: flex; min-width: 0; }
+.cd-hero-figure { display: flex; align-items: baseline; gap: 7px; min-width: 0; color: var(--cd-tone); }
+.cd-hero-num { font-size: var(--w-hero-xl); font-weight: 600; line-height: 1;
+  letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.cd-hero-unit { font-size: var(--w-label); font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-secondary); }
+.cd-hero-sub { font-size: var(--w-meta); font-weight: 600; color: var(--cd-tone); margin-left: 1px; }
+.cd-hero-date { font-size: var(--w-meta); color: var(--text-tertiary); }
+.cd-next { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px;
+  border-top: 1px solid var(--border-subtle); padding-top: 5px; }
+.cd-next-row { display: flex; align-items: center; gap: 6px; min-width: 0;
+  font-size: var(--w-meta); color: var(--text-secondary); }
+.cd-next-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--cd-tone); flex: none; }
+.cd-next-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-next-val { font-weight: 600; color: var(--cd-tone); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── 2 · TEAR-OFF — a calendar page, not a number ───────────── */
+.cd-tear { flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
+.cd-tear-page { width: 62px; height: 74px; flex: 0 0 auto; display: flex; flex-direction: column;
+  border-radius: 10px; overflow: hidden; background: var(--surface-container-high);
+  border: 1px solid var(--border-subtle); }
+.cd-tear-mon { background: var(--cd-tone); color: #fff; font-size: 8px; font-weight: 700;
+  letter-spacing: 0.12em; text-align: center; padding: 3px 0; }
+.cd-tear-day { flex: 1; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: 600; line-height: 1; color: var(--text-primary);
+  font-variant-numeric: tabular-nums; }
+.cd-tear-info { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cd-tear-name { font-size: var(--w-label); font-weight: 600; color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-tear-val { font-size: var(--w-lead); font-weight: 600; color: var(--cd-tone); line-height: 1.1; }
+.cd-tear-date { font-size: var(--w-meta); color: var(--text-tertiary); }
+
+/* ── 3 · FLIP — odometer digits ────────────────────────────── */
+.cd-flip { align-items: center; justify-content: center; gap: 3px; }
+.cd-flip-cards { display: flex; gap: 4px; align-items: center; }
+.cd-flip-d { min-width: 26px; height: 40px; padding: 0 4px; display: flex; align-items: center;
+  justify-content: center; border-radius: 7px; background: var(--surface-container-high);
+  border: 1px solid var(--border-subtle); font-size: 24px; font-weight: 600; line-height: 1;
+  color: var(--cd-tone); font-variant-numeric: tabular-nums; }
+.cd-flip-sep { font-size: 20px; font-weight: 600; line-height: 1; color: var(--text-tertiary);
+  padding: 0 1px; }
+.cd-flip-unit { font-size: var(--w-meta); font-weight: 600; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--text-tertiary); }
+.cd-flip-name { max-width: 100%; font-size: var(--w-label); color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 4 · RING — the last 30 days draining ──────────────────── */
+.cd-ring { flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
+.cd-ring-face { position: relative; width: 84px; height: 84px; flex: 0 0 auto; }
+.cd-ring-face svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.cd-ring-bg { fill: none; stroke: var(--border-color); stroke-width: 4; opacity: 0.4; }
+.cd-ring-fg { fill: none; stroke: var(--cd-tone); stroke-width: 6; stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease; }
+.cd-ring-center { position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 0; }
+.cd-ring-num { font-size: 24px; font-weight: 600; line-height: 1; color: var(--cd-tone);
+  font-variant-numeric: tabular-nums; }
+.cd-ring-unit { font-size: 9px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-tertiary); }
+.cd-ring-side { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cd-ring-name { font-size: var(--w-label); font-weight: 600; color: var(--text-secondary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-ring-date { font-size: var(--w-meta); color: var(--text-tertiary); }
+
+/* ── 5 · TIMELINE — every date, sorted ─────────────────────── */
+.cd-timeline { gap: 0; }
+.cd-tl-row { display: flex; align-items: center; gap: 7px; padding: 3px 1px; min-width: 0;
+  border-bottom: 1px solid var(--border-subtle); }
+.cd-tl-row:last-child { border-bottom: none; }
+.cd-tl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cd-tone); flex: none; }
+.cd-tl-row .cd-name { flex: 1; min-width: 0; text-transform: none; letter-spacing: 0;
+  font-size: var(--w-label); color: var(--text-primary); }
+.cd-tl-val { font-size: var(--w-meta); font-weight: 600; color: var(--cd-tone);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── 6 · MINIMAL — one quiet line ──────────────────────────── */
+.cd-minimal { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.cd-min-name { min-width: 0; font-size: var(--w-label); font-weight: 600; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-min-val { flex: none; font-size: var(--w-lead); font-weight: 600; color: var(--cd-tone);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── shared editor + empty ─────────────────────────────────── */
+.cd-edit-row { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
+.cd-edit-row .w-cd-label-input { flex: 1; min-width: 0; }
+.cd-edit-row .w-cd-date-input { flex: 0 0 auto; max-width: 112px; }
+.cd-edit-row .hub-edit-item-btn.del { flex: none; }
+.cd-tl-edit { padding: 3px 0; border-bottom: 1px solid var(--border-subtle); }
+.cd-empty { align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.cd-empty-title { font-size: var(--w-label); font-weight: 600; color: var(--text-secondary); }
+.cd-empty-hint { font-size: var(--w-meta); color: var(--text-tertiary); }
