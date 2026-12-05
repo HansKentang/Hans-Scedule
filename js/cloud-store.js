@@ -36,6 +36,7 @@ var CLOUD_DEVICE_KEYS = [
   'haven-schedule-chat',
   'haven-guest-default-template',
   'haven-gsi-migrated',
+  'haven-device-theme',
   /* Pasted third-party API keys: device-only, like the AI key above. */
   'haven-freesound-token'
 ];
@@ -320,6 +321,11 @@ function havenBoot(fn) {
   var start = function() {
     cloudReady().then(function() {
       try { fn(); } catch (e) { console.error('[boot] init failed:', e); }
+      /* Every page boots through here, so this is the one place that can take
+         the loading skeleton down for all of them. Pages whose real content
+         arrives after boot (friends, premium) set HAVEN_MANUAL_READY and call
+         pageReady() themselves when their data has landed. */
+      if (typeof pageReady === 'function' && !window.HAVEN_MANUAL_READY) pageReady();
     });
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

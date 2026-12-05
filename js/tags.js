@@ -179,7 +179,12 @@ function setupPage() {
 function init() {
   loadState();
   applyTheme();
-  document.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => { el.src = getImage(el.dataset.imageId) || ''; });
+  // Re-apply images (handles reveal animation) after state is loaded
+  if (typeof applyImages === 'function') {
+    try { applyImages(); } catch (e) {}
+  } else {
+    document.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => { el.src = getImage(el.dataset.imageId) || ''; });
+  }
   renderTags();
   setupPage();
   document.getElementById('exportBtn')?.addEventListener('click', exportData);

@@ -247,12 +247,9 @@
   }
 
   /* ─── Header overflow menu ───────────────────────────────────
-     shared.js adds a reset button and a permissions button of its own, which
-     made five icons in a 400px header — the close button was the smallest thing
-     in a row of equals, and "clear all history" sat one stray click from the
-     gear. Fold the two secondary actions into a menu; the originals stay in the
-     DOM (hidden by CSS) so their existing click handlers keep working and the
-     menu items just forward the click. */
+     shared.js adds a reset button and a permissions button of its own. The
+     reset stays folded into this menu (hidden by CSS, click forwarded); the
+     permissions shield stays visible in the header — it's a primary control. */
 
   var menuOpen = false;
 
@@ -300,7 +297,6 @@
 
     [
       { id: 'aiChatResetBtn', label: 'Clear chat history' },
-      { id: 'aiPermBtn', label: 'What ChickBot can do' },
     ].forEach(function (item) {
       var row = document.createElement('button');
       row.type = 'button';

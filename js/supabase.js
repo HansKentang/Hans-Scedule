@@ -47,6 +47,24 @@ function supabaseSignOut() {
   return sb.auth.signOut().catch(function() {});
 }
 
+/* Auth headers for a call to one of our own Edge Functions. The function
+   verifies the bearer token itself and derives the user's id from it, so a
+   caller-supplied user id is never trusted. Returns null when nobody is
+   signed in. */
+function sbAuthHeaders() {
+  var sb = getSupabaseDb();
+  if (!sb) return null;
+  return sb.auth.getSession().then(function(res) {
+    var tok = res && res.data && res.data.session && res.data.session.access_token;
+    if (!tok) return null;
+    return {
+      'Authorization': 'Bearer ' + tok,
+      'apikey': SUPABASE_CONFIG.anonKey,
+      'Content-Type': 'application/json'
+    };
+  });
+}
+
 /* Subscribe to all changes on a table. Returns an unsubscribe function. */
 function sbWatch(table, handler) {
   var sb = getSupabaseDb();
@@ -139,26 +157,4 @@ function ownProfileFilter(q, userId, authUid) {
   return authUid ? q.eq('auth_uid', authUid) : q.eq('id', userId);
 }
 
-function updateUserStatus(userId, status, authUid) {
-  var sb = getSupabaseDb();
-  if (!sb || !userId) return Promise.resolve();
-  try {
-    return ownProfileFilter(
-      sb.from('profiles').update({ status: status, last_seen: new Date().toISOString() }),
-      userId,
-      authUid || ''
-    ).then(function() {}).catch(function() {});
-  } catch (e) { return Promise.resolve(); }
-}
 
-function removeUserFromProfile(userId, authUid) {
-  var sb = getSupabaseDb();
-  if (!sb || !userId) return Promise.resolve();
-  try {
-    return ownProfileFilter(
-      sb.from('profiles').delete(),
-      userId,
-      authUid || ''
-    ).then(function() {}).catch(function() {});
-  } catch (e) { return Promise.resolve(); }
-}

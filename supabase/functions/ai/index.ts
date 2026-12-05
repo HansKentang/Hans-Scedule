@@ -15,29 +15,34 @@
    --no-verify-jwt because the caller sends a *user* token, not a Supabase
    service token. This function verifies that user itself via auth.getUser().
 
-   ── Which providers are actually free (verified 2026-10-04) ──
-   Cloudflare Workers AI   10,000 Neurons/day free, resets 00:00 UTC.
-                           ~420-615 messages/day at this app's prompt size.
-                           The best free allowance of the three by a wide margin.
+   ── Which providers are actually free (re-verified 2026-10-14) ──
+   Groq (free plan)        30 RPM, 1,000 requests/day, 200K tokens/day — about
+                           94 messages at this prompt size. The token cap binds
+                           long before the request cap. Prompt caching is
+                           automatic and cached input does NOT count towards
+                           rate limits, which roughly doubles the effective cap.
+                           NOTE: the free plan does not include Llama models.
+                           Use openai/gpt-oss-120b or qwen/qwen3.8-27b.
+   Cloudflare Workers AI   10,000 Neurons/day free, resets 00:00 UTC. About 131
+                           messages/day with gpt-oss-120b, or 613 with the much
+                           weaker llama-3.2-3b. No card, no training clause.
    Gemini (Flash-Lite)     500 requests/day free on an unpaid project.
                            CAVEAT: unpaid content may be used to improve Google
                            products and reviewed by humans. Do not route personal
                            schedule/finance data through it without disclosing
                            that. Paid services are required for users in the
-                           EEA, Switzerland and the UK.
-   Groq (free plan)        1,000 requests/day, but only 200K tokens/day — about
-                           94 messages at this prompt size. The token cap binds
-                           long before the request cap.
-                           NOTE: the free plan does not include Llama models.
-                           Use openai/gpt-oss-120b or qwen/qwen3.8-27b.
+                           EEA, Switzerland and the UK. Hence: last in the chain.
 
-   Prompt caching (Groq, automatic, on by default) does not count cached input
-   tokens towards rate limits, which materially raises the free ceiling.
-   See AI-FREE-TIER-PLAN.md §10 for the arithmetic.
+   NOT free, despite what blog posts say: Cerebras. Their docs state plainly
+   "Is there a permanently free tier? No." — it is a $5 credit that expires in
+   30 days and requires a verified payment method.
+
+   See AI-FREE-TIER-PLAN.md §10 for the arithmetic and §10b for the benchmark
+   that tells you which model is actually best for this app's prompt.
 
    Secrets:
      supabase secrets set \
-       AI_PROVIDER_CHAIN=cloudflare,gemini,groq \
+       AI_PROVIDER_CHAIN=groq,cloudflare,gemini \
        CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... \
        GEMINI_API_KEY=... \
        GROQ_API_KEY=... \
@@ -69,7 +74,11 @@ const PRICE_IN = Number(Deno.env.get('AI_PRICE_IN') ?? '0.59');
 const PRICE_OUT = Number(Deno.env.get('AI_PRICE_OUT') ?? '0.79');
 
 const DEFAULT_MODELS: Record<Provider, string> = {
-  cloudflare: '@cf/meta/llama-3.2-3b-instruct',
+  /* gpt-oss-120b on all three keeps answer quality consistent — a user should
+     not get a dumber reply just because the primary provider ran out of quota.
+     131 msgs/day here, vs 613 for llama-3.2-3b, but far better at holding the
+     JSON action schema. Revisit if volume ever matters more than quality. */
+  cloudflare: '@cf/openai/gpt-oss-120b',
   gemini: 'gemini-2.5-flash-lite',
   groq: 'openai/gpt-oss-120b'
 };
@@ -280,7 +289,7 @@ Deno.serve(async (req: Request) => {
   const proDaily = Number(Deno.env.get('AI_PRO_DAILY') ?? '300');
   const maxOut = Number(Deno.env.get('AI_MAX_OUTPUT_TOKENS') ?? '900');
 
-  const chain = (Deno.env.get('AI_PROVIDER_CHAIN') ?? 'cloudflare,gemini,groq')
+  const chain = (Deno.env.get('AI_PROVIDER_CHAIN') ?? 'groq,cloudflare,gemini')
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter((s): s is Provider => s === 'cloudflare' || s === 'gemini' || s === 'groq');
@@ -348,10 +357,12 @@ Deno.serve(async (req: Request) => {
 
   /* ── 4. Read the request ────────────────────────────────── */
   const body = await req.json().catch(() => ({}));
-  const system = typeof body?.system === 'string' ? body.system : '';
-  const userText = typeof body?.user === 'string' ? body.user : '';
+  const system = typeof body?.system === 'string' ? body.system.slice(0, 8000) : '';
+  const userText = typeof body?.user === 'string' ? body.user.slice(0, 100000) : '';
   const image =
-    typeof body?.image === 'string' && body.image.startsWith('data:image/') ? body.image : '';
+    typeof body?.image === 'string' && body.image.startsWith('data:image/')
+      ? body.image.slice(0, 6_000_000)
+      : '';
 
   if (!userText) {
     await refundTurn(admin, profileId);

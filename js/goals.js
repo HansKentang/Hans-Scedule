@@ -58,16 +58,32 @@ function getDefaultGoals() {
   ];
 }
 
+/* Week keys must be built from LOCAL calendar parts. `toISOString()` is UTC,
+   so before 07:00 in UTC+7 (and anywhere east of UTC) the key came out a day
+   early — a check-off made in the morning was filed under a different key
+   than the grid renders, so it looked lost and reset the streak. */
 function getDefaultManifesto() {
   return { text: 'Focus on the process, let go of the attachment to the outcome. Peace is the priority.', author: '' };
 }
 
+function localDateKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function mondayOfWeekOffset(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7 - offset * 7);
+  return d;
+}
+
+function getWeekKeys() {
+  const keys = [];
+  for (let i = 11; i >= 0; i--) keys.push(localDateKey(mondayOfWeekOffset(i)));
+  return keys;
+}
+
 function getDefaultResolutions() {
-  const weekKey = (offset) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (d.getDay() + 6) % 7 - offset * 7);
-    return d.toISOString().slice(0, 10);
-  };
+  const weekKey = (offset) => localDateKey(mondayOfWeekOffset(offset));
   return [
     {
       id: 'r1', title: 'No phone before bed', category: 'mindful',
@@ -213,12 +229,7 @@ function toggleGoalTask(goalId, taskIdx) {
   saveGoals();
 }
 
-function deleteGoalTask(goalId, taskIdx) {
-  const goal = getGoal(goalId);
-  if (!goal) return;
-  goal.tasks.splice(taskIdx, 1);
-  saveGoals();
-}
+
 
 function calcProgress(goal) {
   if (!goal.tasks || goal.tasks.length === 0) return 0;
@@ -229,7 +240,8 @@ function calcProgress(goal) {
 function addJournalEntry(goalId, text, mood) {
   const goal = getGoal(goalId);
   if (!goal) return;
-  goal.journal.push({ date: new Date().toISOString().slice(0, 10), text: text.trim(), mood: mood || '' });
+  /* Local date key, not toISOString() — see localDateKey above. */
+  goal.journal.push({ date: localDateKey(new Date()), text: text.trim(), mood: mood || '' });
   saveGoals();
 }
 
@@ -267,12 +279,17 @@ function toggleResolutionWeek(resId, weekKey) {
 }
 
 function calcResolutionStreak(res) {
-  const weeks = getWeekKeys();
+  /* Count consecutive checked weeks backwards from the current week. The
+     previous version walked oldest-to-newest and used `break`/`reset = 0`,
+     which produced a different number depending on how far back the miss was:
+     a miss in the last five weeks stopped the count and kept the total, while
+     a miss in the older seven reset it. With the current week unchecked it
+     could report a streak of 11. */
+  const weeks = getWeekKeys();   // oldest → newest, last entry is this week
   let streak = 0;
-  for (let i = 0; i < weeks.length; i++) {
+  for (let i = weeks.length - 1; i >= 0; i--) {
     if (res.weekChecks[weeks[i]]) streak++;
-    else if (i > 6) break; // only count recent streak
-    else streak = 0;
+    else break;
   }
   return streak;
 }
@@ -285,16 +302,6 @@ function calcResolutionBestStreak(res) {
     else cur = 0;
   }
   return best;
-}
-
-function getWeekKeys() {
-  const keys = [];
-  for (let i = 11; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - (d.getDay() + 6) % 7 - i * 7);
-    keys.push(d.toISOString().slice(0, 10));
-  }
-  return keys;
 }
 
 function getCategoryMeta(catId) {
@@ -354,11 +361,12 @@ function renderOverview() {
   if (ring) ring.style.background = `conic-gradient(var(--text-primary) ${avg}%, color-mix(in srgb, var(--text-primary) 12%, transparent) ${avg}%)`;
 }
 
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
+/* NOTE: this file used to define its own escapeHtml() using
+   div.textContent -> innerHTML. That escapes & < > but NOT " or ', and because
+   this script loads after shared.js the weak version won on this page — so a
+   goal titled  " onfocus="alert(1)  broke out of value="…" in the edit popup.
+   The declaration has been removed; shared.js's escapeHtml (which also escapes
+   " and ') is now the one in effect. Do not re-add a local override. */
 
 function statusClass(status) {
   const m = GOAL_STATUS_LABELS[status] || GOAL_STATUS_LABELS['active'];
@@ -1032,6 +1040,7 @@ function init() {
         const ph = wrap.querySelector('.gl-vision-img-placeholder');
         if (ph) ph.style.display = 'none';
       }
+      if (typeof _revealImage === 'function') { try { _revealImage(el); } catch (e) {} }
       if (isVid) { try { var p = el.play(); if (p && p.catch) p.catch(function(){}); } catch(e) {} }
     }
   });
@@ -1054,6 +1063,7 @@ function init() {
       }
       el.src = url || '';
       el.style.display = url ? 'block' : 'none';
+      if (url && typeof _revealImage === 'function') { try { _revealImage(el); } catch (e) {} }
       const wrap = el.closest('.gl-vision-img-wrap');
       if (wrap) {
         const ph = wrap.querySelector('.gl-vision-img-placeholder');

@@ -416,12 +416,49 @@ create policy "app_data_owner" on public.app_data
   for all to authenticated
   using (auth_uid = auth.uid()) with check (auth_uid = auth.uid());
 
--- ── friends: visible and writable only to the two people in the pair.
+-- ── friends: visible and manageable only by the two people in the pair.
+--   This used to be a single `for all` policy whose WITH CHECK only required
+--   current_profile_id() = any(users). That let anyone insert
+--   { users: [me, <victim>], status: 'accepted' } unilaterally, and
+--   activity_select then honoured it — so one request read another user's
+--   whole activity feed. The insert and update paths are now split so a
+--   friendship must actually be accepted by the other side:
+--     INSERT  → may only create a row that is still 'pending' and that I sent
+--     UPDATE  → I may leave it pending, or set 'accepted' only if I am the
+--               recipient (initiated_by is not me)
+--     DELETE  → either party may remove the connection
 drop policy if exists "friends_pair" on public.friends;
-create policy "friends_pair" on public.friends
-  for all to authenticated
+
+drop policy if exists "friends_pair_select" on public.friends;
+create policy "friends_pair_select" on public.friends
+  for select to authenticated
+  using (public.current_profile_id() = any(users));
+
+drop policy if exists "friends_pair_insert" on public.friends;
+create policy "friends_pair_insert" on public.friends
+  for insert to authenticated
+  with check (
+    public.current_profile_id() = any(users)
+    and status = 'pending'
+    and initiated_by = public.current_profile_id()
+  );
+
+drop policy if exists "friends_pair_update" on public.friends;
+create policy "friends_pair_update" on public.friends
+  for update to authenticated
   using (public.current_profile_id() = any(users))
-  with check (public.current_profile_id() = any(users));
+  with check (
+    public.current_profile_id() = any(users)
+    and (
+      status = 'pending'
+      or (status = 'accepted' and initiated_by is distinct from public.current_profile_id())
+    )
+  );
+
+drop policy if exists "friends_pair_delete" on public.friends;
+create policy "friends_pair_delete" on public.friends
+  for delete to authenticated
+  using (public.current_profile_id() = any(users));
 
 -- ── conversations: participants only.
 drop policy if exists "conversations_members" on public.conversations;
@@ -554,7 +591,11 @@ grant select, insert, update, delete on public.profiles,
 grant select on public.profiles_public to authenticated;
 grant execute on function public.current_profile_id() to authenticated;
 grant execute on function public.premium_status(text) to authenticated;
-grant execute on function public.has_premium(text) to authenticated;
+-- has_premium(p_user_id) is security definer and takes an arbitrary id, so
+-- granting it to every signed-in user let anyone read anyone else's
+-- entitlement. No client code calls it (the app uses premium_status), so the
+-- grant is not issued; only the service role in the Edge Function can.
+revoke execute on function public.has_premium(text) from authenticated;
 
 -- ────────────────────────────────────────────────────────────────────
 --  PART 6 — REALTIME
@@ -568,17 +609,22 @@ alter publication supabase_realtime add table public.activity;
 alter publication supabase_realtime add table public.subscriptions;
 
 -- ════════════════════════════════════════════════════════════════════
---  PART 7 — GO-LIVE LOCK-DOWN  (run AFTER the billing function works)
+--  PART 7 — GO-LIVE LOCK-DOWN  (this block now RUNS automatically)
 -- ════════════════════════════════════════════════════════════════════
--- Uncomment the two blocks below and Run once more when you switch from the
--- test 'mock' provider to Paddle or Dodo Payments. After this, nobody can
--- grant themselves Premium from the browser — only a verified webhook can.
---
--- drop policy if exists "subscriptions_mock_insert" on public.subscriptions;
--- drop policy if exists "subscriptions_mock_update" on public.subscriptions;
--- drop policy if exists "subscriptions_mock_delete" on public.subscriptions;
--- drop policy if exists "orders_mock_insert" on public.orders;
---
+-- Until this sequence runs, an authenticated user can insert their own
+-- `subscriptions` row with provider='mock' — and premium_status() derives
+-- entitlement from that table, so the browser can grant itself Premium.
+-- After this, no browser role can write `subscriptions` or `orders`: the only
+-- writer is the billing Edge Function, using the service role, and it writes
+-- only in response to an HMAC-verified provider webhook.
+drop policy if exists "subscriptions_mock_insert" on public.subscriptions;
+drop policy if exists "subscriptions_mock_update" on public.subscriptions;
+drop policy if exists "subscriptions_mock_delete" on public.subscriptions;
+drop policy if exists "orders_mock_insert" on public.orders;
+
 -- Then in js/premium-config.js set:
 --   provider: 'paddle'   (or 'dodo')
 --   mode: 'live'
+-- Local testing with the mock provider additionally needs the edge function
+-- secret ALLOW_MOCK_GRANTS=true; it can only ever grant to the caller's own
+-- account, verified from the bearer token.

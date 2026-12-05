@@ -275,7 +275,7 @@ function renderGallery() {
     const handle = isEdit ? galDragHandle() : '';
     const dupBtn = isEdit && hasImg ? galDupButton(id) : '';
 
-    const captionText = it.title || id.replace('hub-image-', 'Image ');
+    const captionText = it.title || id.replace('gallery-image-', 'Image ');
     if (!hasImg) {
       html += `
         <div class="gal-item gal-item-placeholder" data-gallery-id="${id}" style="${style}">
@@ -304,6 +304,11 @@ function renderGallery() {
 
   canvas.innerHTML = html;
   updateCanvasSize();
+
+  /* Reveal each image once it's decoded */
+  canvas.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => {
+    if (typeof _revealImage === 'function') { try { _revealImage(el); } catch (e) {} }
+  });
 
   // Keep each image's box at its natural aspect ratio (capped width)
   canvas.querySelectorAll('.gal-item img[data-image-id]').forEach(img => {
@@ -715,10 +720,14 @@ function init() {
   // Clean up old picsum.photos defaults for existing users
   cleanupOldPicsumDefaults();
 
-  // Load hero images
-  document.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => {
-    el.src = getImage(el.dataset.imageId) || '';
-  });
+  // Load hero + static images (handles reveal animation)
+  if (typeof applyImages === 'function') {
+    try { applyImages(); } catch (e) {}
+  } else {
+    document.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => {
+      el.src = getImage(el.dataset.imageId) || '';
+    });
+  }
 
   // ─── Sidebar buttons ──────────────────────
   document.getElementById('themeBtnSidebar')?.addEventListener('click', toggleTheme);

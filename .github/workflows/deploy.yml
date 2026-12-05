@@ -18,11 +18,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Clean artifact so live matches local
-        run: rm -rf node_modules server/*.key server/*.crt server/*.log .workbuddy-ai notes
+      # Publish an explicit allow-list, not the whole repo. Uploading the
+      # repository root shipped the internal audit notes, the revenue model,
+      # the AI plan, the full database schema (supabase/*.sql) and the scratch
+      # patch scripts to a public URL. Anything not needed by the app at
+      # runtime is deliberately left out — add to this list only what a
+      # browser actually requests.
+      - name: Stage only what the app serves
+        run: |
+          set -eu
+          rm -rf .deploy
+          mkdir -p .deploy
+          cp *.html .deploy/
+          cp manifest.json service-worker.js .deploy/
+          cp -r css js assets sounds .deploy/
+          # Underscore-prefixed filenames are fine on Pages, but keep a
+          # .nojekyll so nothing is silently skipped.
+          touch .deploy/.nojekyll
+          echo "--- staged ---"
+          find .deploy -maxdepth 1 -type f | sort
+          echo "--- size ---"
+          du -sh .deploy
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: .deploy
       - id: deployment
         uses: actions/deploy-pages@v4

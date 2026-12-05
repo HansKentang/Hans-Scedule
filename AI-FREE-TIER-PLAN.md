@@ -211,11 +211,13 @@ I have **not** touched `shared.js`. Flipping the client to the proxy before the 
 
 You'll need to do these; I can't do them without your accounts.
 
-**1. Sign up for the free providers** (see §10 for the comparison):
+**1. Sign up for the free providers** (see §10 for the verified comparison):
 
-- **Cloudflare Workers AI** — `dash.cloudflare.com` → AI → Workers AI. Note your **Account ID**, create an API token. Biggest free allowance, no privacy clause. **Start here.**
-- **Groq** — `console.groq.com/keys`. Free plan, but watch the 200K tokens/day cap.
+- **Groq** — `console.groq.com/keys`. No card, no training clause, fastest of the free options. **Start here.**
+- **Cloudflare Workers AI** — `dash.cloudflare.com` → AI → Workers AI. Note your **Account ID**, create an API token. This is the backup.
 - **Gemini** — `aistudio.google.com/api-keys`. Optional, and read the privacy note in §10 first.
+
+Only the first two are needed to start.
 
 **2. Run the SQL.** Supabase dashboard → SQL Editor → paste `supabase/ai-quota.sql` → Run.
 
@@ -228,7 +230,7 @@ supabase functions deploy ai --no-verify-jwt
 **4. Set the secrets.**
 ```
 supabase secrets set \
-  AI_PROVIDER_CHAIN=cloudflare,gemini,groq \
+  AI_PROVIDER_CHAIN=groq,cloudflare,gemini \
   CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_API_TOKEN=... \
   GROQ_API_KEY=gsk_... \
   AI_FREE_DAILY=15 \
@@ -245,84 +247,123 @@ Only list providers you actually created keys for — leave the others out of th
 
 ## 10. Can it be completely free?
 
-**Yes — for roughly your first 2,000–2,400 active users.** Past that it starts costing money, but by then you have enough users to pay for it.
+**Yes — and at your current scale the question isn't close.**
 
-### The arithmetic that decides everything
+Re-verified against every provider's own docs on 2026-10-14, because blog posts about free AI tiers are reliably out of date.
 
-Free tiers are limited **per project**, not per user. Every request from every one of your users comes out of the *same* bucket. So the question isn't "how many free messages do I get" — it's "how many free messages do I get *in total, per day*."
+### Start with your actual numbers
 
-And your prompt is expensive by free-tier standards: ~1,870 tokens in, ~250 out.
+You said you have barely any users. Say **10 active users at 15 messages/month**:
 
-### The three genuinely free options
+```
+10 × 15 = 150 messages/month ÷ 30 = 5 messages/day
+```
 
-| Provider | Free allowance | What that means for you |
+**You need about 5 messages a day.** Groq's free plan alone gives you ~94. Cloudflare gives ~131 with the same model. Together that's **~225 messages/day — roughly 45× more than you currently need.**
+
+So: **capacity is not your problem, and it won't be for a long time.** That flips the decision. Don't pick the provider with the biggest number — pick the one with the **best model**, because that's the only thing you or your users will actually notice.
+
+### The genuinely free options (verified)
+
+| Provider | Free allowance | Card needed? | Standing? |
+|---|---|---|---|
+| **Groq** | 30 RPM, 1,000 RPD, **200K tokens/day** | No | Yes |
+| **Cloudflare Workers AI** | 10,000 Neurons/day | No | Yes |
+| **Google AI Studio** | Gemini Flash ~20 req/day; **Gemma 3 up to 14,400 req/day** | No | Yes, with a privacy clause |
+| **OpenRouter** | 50 req/day (1,000/day after a one-time $10 top-up) | No | Yes |
+| **Cerebras** | ❌ **$5 trial credit, expires in 30 days** | **Yes** | **No** |
+| Mistral | free tier requires agreeing to data training | No | Yes, but skip it |
+| HuggingFace | $0.10/month of credit | No | Effectively nothing |
+
+### The Cerebras trap — worth knowing so you don't waste a week
+
+Search for "free LLM API 2026" and Cerebras comes up everywhere, usually described as **"30 RPM, 1,000,000 tokens/day free."** That number is stale. Cerebras' own docs now say, flatly:
+
+> *"Is there a permanently free tier? **No.** The Free Trial is time- and credit-bounded: $5 in credits that expire 30 days after they're granted."*
+
+It also **requires a verified payment method at sign-up**, and access switches off when the credit runs out. That's a 30-day demo, not a free tier. Skip it.
+
+### What "smart" actually means for your app
+
+This is the part worth being precise about. Your AI doesn't need to be *generally* clever — it needs to do one narrow job reliably: **read a schedule context and emit valid JSON matching your action schema.** The failure mode isn't a dumb answer. It's a malformed reply, an invented task ID, or a `batchCreate` that schedules Physics at 2am.
+
+Ranked by expected fitness for that job, best first:
+
+| Model | Free on | Notes |
 |---|---|---|
-| **Cloudflare Workers AI** | 10,000 Neurons/day | **~420–615 messages/day** — best by far |
-| **Gemini** (Flash-Lite) | 500 requests/day | 500 messages/day — but see the privacy problem |
-| **Groq** (free plan) | 1,000 req/day **but 200K tokens/day** | **~94 messages/day** — the token cap binds, not the request cap |
+| **gpt-oss-120b** | Groq, Cloudflare | 120B — genuinely capable, and **both hosts are free with no training clause** |
+| Gemini 3.x Flash | Google | Smartest of the free options, but **20 requests/day** and the privacy clause |
+| Qwen 3.8 27B | Groq | Good, smaller |
+| Gemma 3 27B | Google | Huge volume (14,400/day) but weaker reasoning |
+| gpt-oss-20b / Llama 3.2 3B | Groq, Cloudflare | Fast and roomy — **riskiest for holding a strict JSON schema** |
 
-Worked out:
+That table is my expectation from model size and family, **not a measurement**. Which is why I've written you a benchmark — see §10b.
+
+**The headline: `gpt-oss-120b` is the sweet spot.** It's a 120B model, it's free on two different hosts, and neither host trains on your users' data. That's the combination you want.
+
+### Recommended setup for your scale
 
 ```
-Cloudflare   llama-3.2-3b-instruct   1,870 in × 4,625/M + 250 out × 30,475/M
-                                      = 16.3 neurons per message
-                                      10,000 ÷ 16.3 ≈ 613 messages/day
-
-Gemini       flash-lite               500 requests/day, counted per request
-                                      = 500 messages/day
-
-Groq         gpt-oss-120b             1,870 + 250 = 2,120 tokens per message
-                                      200,000 ÷ 2,120 ≈ 94 messages/day
+AI_PROVIDER_CHAIN=groq,cloudflare,gemini
 ```
 
-**Stacked: ~1,000–1,200 messages/day, free.** At 15 messages per active user per month (about one every other day), that's **~2,400 active users** before you pay anything.
+- **Groq first** — fastest inference of anything free, `gpt-oss-120b`, no privacy clause. ~94 messages/day, plus prompt caching raises that.
+- **Cloudflare second** — same model, ~131/day, catches you if Groq's daily token cap runs out.
+- **Gemini last** — the smart fallback for hard requests, and the only one with the privacy caveat.
 
-Two things push that ceiling higher:
+**Total: ~225 messages/day free, no credit card, no expiry.** That's ~450 active users before you'd notice, and you have ten.
 
-- **Groq's prompt caching** is automatic and **cached input tokens don't count towards rate limits**. Your system prompt is mostly static — if ~1,200 of those 1,870 tokens get cached, Groq's allowance goes from ~94 to ~220 messages/day.
-- **Cloudflare's cheaper models.** `granite-4.0-h-micro` would stretch 10,000 Neurons to ~1,800 messages/day, but it's a tiny model and probably can't hold your JSON action schema together. Test before trusting it.
+### Why Groq's free tier is better than it looks
 
-### The three catches
+**Prompt caching is automatic and on by default**, and **cached input tokens don't count towards your rate limits.** Your system prompt is largely static — persona, task rules, action schema. If ~1,200 of your 1,870 input tokens get cached, Groq's effective allowance roughly **doubles** to ~220 messages/day.
 
-**1. It's one shared pool, so one person can drain it for everyone.** This is why the per-user quota table isn't optional — it was protecting your wallet, and now it's protecting *everyone else's* free messages too. Already built.
+Also: Groq's free plan no longer carries Llama. If you sign up and the app errors, that's why — the model ID has to be `openai/gpt-oss-120b`, not `llama-3.3-70b-versatile`.
 
-**2. Gemini's free tier has a privacy cost you have to decide about.** Google's terms say content sent through an **unpaid** project can be used to improve their products, and human reviewers can process it. For an app holding someone's schedule, goals, and finance, that's not a technical footnote — it's something you'd have to disclose. Separately, Google's terms **require paid services** if you offer a Gemini client to users in the EEA, Switzerland, or the UK.
+### The catches that still apply
 
-My recommendation: **put Cloudflare first and leave Gemini out, or last.** Cloudflare doesn't carry that clause.
+**1. It's one shared pool, so one person can drain it for everyone.** The per-user quota table protects your other users' free messages, not just your wallet. Already built.
 
-**3. Free tiers change without warning.** One of the sources I read while checking this was literally titled *"Groq Free Tier 2026: 1,000 Requests a Day, Llama Is Gone"* — Groq dropped Llama from its free plan, and the model your app currently defaults to (`llama-3.3-70b-versatile`) is **not on the free plan at all**. A single-provider free setup will break on you eventually. **The provider chain is what makes free survivable** — when one runs out or changes, the next one answers.
+**2. Gemini's free tier has a privacy cost.** Google's terms say content sent through an **unpaid** project can be used to improve their products, and human reviewers can process it. For an app holding someone's schedule, goals and finances, that's a disclosure you'd have to make. Google also **requires paid services** for a Gemini client offered to users in the EEA, Switzerland or the UK. Keep Gemini last, or drop it.
+
+**3. Free tiers change without warning.** Groq dropped Llama from its free plan; Cerebras dropped its free tier entirely. **The provider chain is what makes free survivable** — when one changes, the next answers and your users never see it.
 
 ### The one option with genuinely no ceiling
 
 Running a small model **inside the browser** (WebLLM, transformers.js, via WebGPU) is the only setup that is free forever, has no quota, works offline, and never sends the user's data anywhere. For a privacy-first personal app that's genuinely attractive.
 
-But: a 1–2 GB model download, WebGPU support on mid-range Android is unreliable, slow first load, and a 1–3B model will struggle with your scheduling logic. Not the main path today. Worth revisiting later as an offline fallback, especially for the local-only command parsing you already do.
+But: a 1–2 GB model download, unreliable WebGPU on mid-range Android, and a 1–3B model will struggle with your JSON schema. Not the main path today — worth revisiting later as an offline fallback.
 
-### What I changed in the code
+### What to sign up for
 
-The proxy now walks a **provider chain**, cheapest first:
-
-```
-AI_PROVIDER_CHAIN=cloudflare,gemini,groq
-```
-
-If a provider is down, rate-limited, or out of free quota, it moves to the next one. Only the last resort costs money — so the app is free until it isn't, and it never breaks.
-
-Three fixes to what I shipped earlier, all found while checking this:
-
-1. **The default Groq model was wrong.** `llama-3.3-70b-versatile` isn't on Groq's free plan. Changed to `openai/gpt-oss-120b`.
-2. **Added `ai_refund_usage`.** A reserved turn is now handed back if every provider fails, so a user is never charged quota for an outage that had nothing to do with them.
-3. **Dropped `response_format: json_object`.** It isn't supported consistently across the three providers. Your prompt already says "RESPOND with ONLY valid JSON", and the client already has a `/\{[\s\S]*\}/` fallback — so it wasn't buying much and was costing portability.
-
-### What you'd sign up for
-
-| Service | Where | Free? |
+| Service | Where | Why |
 |---|---|---|
-| Cloudflare Workers AI | `dash.cloudflare.com` → AI → Workers AI | Yes, 10,000 Neurons/day |
-| Groq | `console.groq.com/keys` | Yes, but check the token cap |
-| Gemini | `aistudio.google.com/api-keys` | Yes, with the privacy trade-off |
+| **Groq** | `console.groq.com/keys` | Primary. Fast, free, no card, no training clause |
+| **Cloudflare Workers AI** | `dash.cloudflare.com` → AI → Workers AI | Backup + biggest volume |
 
-Cloudflare is the one to start with — biggest allowance, no privacy clause, and it also gives you a free Workers tier if you ever want to move the proxy off Supabase.
+Those two are enough. Both give you `gpt-oss-120b`. Add Gemini later only if you decide you want the smarter model and can live with the privacy terms.
+
+---
+
+## 10b. Which model is actually smartest for *your* prompt?
+
+Everything above ranks models by reputation. That's not good enough — the only honest test is running **your real system prompt** against each candidate and counting how often the reply is valid JSON.
+
+`scripts/ai-model-bench.js` does exactly that. It sends your actual scheduling prompt shape to every provider you have a key for, several times each, and reports:
+
+- **JSON validity rate** — did it return parseable `{text, actions}`?
+- **Schema compliance** — right action names, required fields present?
+- **Latency** — how long until the reply
+- **Cost per message** — so you can see what "free" is worth
+
+Run it:
+
+```
+GROQ_API_KEY=gsk_... node scripts/ai-model-bench.js
+```
+
+It takes an optional `--runs=5` (default 3) and `--model=` to test a single model. No dependencies — plain `fetch`, same Node you already have.
+
+Do this **before** you commit to a provider. Model rankings shift every few months, and this tells you what's true for your prompt rather than what's true in general.
 
 ---
 

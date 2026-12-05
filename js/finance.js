@@ -410,6 +410,8 @@ function renderTopMerchants(body, items) {
 
 function initFinance() {
   initAdvancedCharts();
+  document.getElementById('themeBtnSidebar')?.addEventListener('click', toggleTheme);
+  document.getElementById('aiChatBtnSidebar')?.addEventListener('click', openSettingsBubble);
 }
 
 if (typeof havenBoot === 'function') {

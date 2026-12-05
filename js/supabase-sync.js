@@ -253,6 +253,7 @@ function pushToCloud() {
       if (key.indexOf('haven-image-') === 0 || key.indexOf('hub-image-') === 0) continue;
       if (key.indexOf('haven-gsi-') === 0) continue;
       if (key === 'haven-device-id' || key === 'haven-device-label') continue;
+      if (key === 'haven-device-theme') continue;
       if (key === 'haven-synced-at') continue;
       /* Credentials must stay on this device. */
       if (CLOUD_EXCLUDED_KEYS.indexOf(key) !== -1) continue;
@@ -505,9 +506,6 @@ function setSyncStatus(status) {
   updateSyncIndicator();
 }
 
-function getSyncStatus() {
-  return SYNC_STATUS;
-}
 
 function updateSyncIndicator() {
   var dot = document.getElementById('syncStatusDot');
@@ -527,13 +525,6 @@ function syncStatusLabel(status) {
   return labels[status] || 'Unknown';
 }
 
-function reSync() {
-  SYNC_PULLED_ONCE = false;
-  SYNC_PULLING = false;
-  SYNC_ENABLED = false;
-  SYNC_DB = null;
-  setTimeout(function() { initSync(); }, 500);
-}
 
 /* ─── Init on DOM ready ─────────────────────────────────── */
 (function() {

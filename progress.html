@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="en" class="pg-loading">
 <head>
+<script>
+(function(){
+  try{
+    var boot = localStorage.getItem('haven-device-theme');
+    if (boot !== 'dark' && boot !== 'light') {
+      var activeId = localStorage.getItem('haven-gsi-active');
+      var key = (activeId ? activeId + ':' : '') + 'haven-schedule-settings';
+      var raw = localStorage.getItem(key);
+      var dark = null;
+      if (raw) { try { var s = JSON.parse(raw); dark = (typeof s.darkMode === 'boolean') ? s.darkMode : null; } catch (_) {} }
+      if (dark === null) dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      boot = dark ? 'dark' : 'light';
+    }
+    document.documentElement.classList.toggle('dark', boot === 'dark');
+    document.documentElement.classList.toggle('light', boot !== 'dark');
+  } catch (_) {}
+})();
+</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
@@ -16,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Hanken+Grotesk:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600&family=Bebas+Neue&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=92">
+  <link rel="stylesheet" href="css/style.css?v=111">
   <style>
     @media (max-width: 640px) {
       .mono-hero { padding: 28px 16px 16px; }
@@ -34,40 +52,12 @@
   <div class="hub-layout">
     <!-- --- SIDEBAR OVERLAY (mobile) --------------------- -->
     <div class="hub-sidebar-overlay" id="hubSidebarOverlay"></div>
-    <!-- --- HAMBURGER SIDE PANEL ----------------------- -->
-    <div class="hub-menu-overlay" id="hubMenuOverlay"></div>
-    <div class="hub-menu-panel hidden" id="hubMenuPanel">
-      <div class="hub-menu-panel-header">
-        <span class="hub-menu-panel-title">Menu</span>
-        <button class="hub-menu-panel-close" id="hubMenuClose">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-      <div class="hub-menu-profile" id="menuProfile">
-        <div class="hub-menu-avatar" id="menuAvatar">?</div>
-        <div class="hub-menu-user">
-          <div class="hub-menu-name" id="menuName">User</div>
-          <div class="hub-menu-email" id="menuEmail"></div>
-        </div>
-      </div>
-      <div class="hub-menu-panel-section">
-        <button class="hub-menu-panel-item" id="menuTheme"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>Theme</button>
-      </div>
-      <div class="hub-menu-spacer"></div>
-      <div class="hub-menu-footer">
-        <button class="hub-menu-panel-item" id="menuSettings"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Settings</button>
-        <button class="hub-menu-panel-item" id="menuHelp"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Help</button>
-      </div>
-    </div>
-    <!-- --- SIDEBAR (Notion workspace) -------------------- -->
+    <!-- --- HAMBURGER SIDE PANEL ----------------------- -->    <!-- --- SIDEBAR (Notion workspace) -------------------- -->
     <aside class="hub-sidebar" role="navigation" aria-label="Sidebar" id="hubSidebar">
       <div class="hub-workspace">
         <a href="login.html" class="hub-workspace-link"><div class="hub-workspace-icon"><img src="assets/icon-192.png" alt="Havën"></div>
         <span class="hub-workspace-name">Havën</span></a>
         <button class="hub-sidebar-edit-btn" id="hubSidebarEditBtn" title="Edit sidebar nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>
-        <button class="hub-hamburger" id="hubHamburger" aria-label="Menu">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
       </div>
       <nav class="hub-sidebar-nav">
         <div class="hub-sidebar-section-label">Pages</div>
@@ -186,7 +176,7 @@
       <div class="hub-content hub-page-transition">
 
         <!-- --- MINIMAL MONO HERO (replaces image hero) --- -->
-        <section class="mono-hero has-image">
+        <section class="mono-hero has-image hero-fade">
           <img class="hero-img" data-image-id="progress-hero" src="" alt="" style="display:none">
           <div class="hero-shade"></div>
           <div class="mono-hero-row">
@@ -729,8 +719,8 @@
     }
   </script>
   <script src="js/page-loader.js"></script>
-  <script src="js/shared.js?v=95"></script>
-  <script src="js/ai-chat-polish.js?v=8"></script>
+  <script src="js/shared.js?v=102"></script>
+  <script src="js/ai-chat-polish.js?v=9"></script>
   <script src="js/settings.js"></script>
   <script src="js/vendor/supabase-js.min.js"></script>
   <script src="js/supabase.js"></script>

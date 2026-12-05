@@ -151,6 +151,82 @@
         return '';
       }
     };
+    if (widget === 'birthdays') return {
+      list: function () { return Array.isArray(hc.birthdays) ? hc.birthdays : (hc.birthdays = []); },
+      make: function (d) {
+        var raw = trim(d.date || d.when);
+        var m = /^(\d{4}-\d{2}-\d{2})$/.exec(raw);
+        if (m) raw = raw.slice(5);
+        if (raw && !/^\d{2}-\d{2}$/.test(raw)) return { error: 'Birthday dates must be YYYY-MM-DD or MM-DD.' };
+        return { id: 'bd' + Date.now() + Math.floor(Math.random() * 1000), name: trim(d.text || d.name || d.title).slice(0, 40), date: raw };
+      },
+      text: function (it) { return str(it.name); },
+      done: null,
+      update: function (it, d) {
+        if (d.text != null || d.name != null) it.name = trim(d.text != null ? d.text : d.name).slice(0, 40);
+        if (d.date != null) {
+          var raw = trim(d.date);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) raw = raw.slice(5);
+          if (raw && !/^\d{2}-\d{2}$/.test(raw)) return 'Birthday dates must be YYYY-MM-DD or MM-DD.';
+          it.date = raw;
+        }
+        return '';
+      }
+    };
+    if (widget === 'exams') return {
+      list: function () { return Array.isArray(hc.exams) ? hc.exams : (hc.exams = []); },
+      make: function (d) {
+        var dt = trim(d.date);
+        if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return { error: 'Exam dates must be YYYY-MM-DD.' };
+        return { id: 'ex' + Date.now() + Math.floor(Math.random() * 1000), title: trim(d.text || d.title || d.name).slice(0, 80), date: dt, tag: trim(d.tag || d.subject), topics: [] };
+      },
+      text: function (it) { return str(it.title); },
+      done: null,
+      update: function (it, d) {
+        if (d.text != null || d.title != null) it.title = trim(d.text != null ? d.text : d.title).slice(0, 80);
+        if (d.date != null) {
+          var dt = trim(d.date);
+          if (dt && !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return 'Exam dates must be YYYY-MM-DD.';
+          it.date = dt;
+        }
+        if (d.tag != null || d.subject != null) it.tag = trim(d.tag != null ? d.tag : d.subject);
+        return '';
+      }
+    };
+    if (widget === 'watchlist') {
+      var wl = function () {
+        if (!hc.watchlist || !Array.isArray(hc.watchlist.items)) hc.watchlist = { items: [] };
+        return hc.watchlist.items;
+      };
+      return {
+        list: wl,
+        make: function (d) {
+          var kind = trim(d.kind).toLowerCase();
+          if (kind !== 'film' && kind !== 'series') kind = 'series';
+          var eps = parseInt(d.eps, 10);
+          return { title: trim(d.text || d.title || d.name).slice(0, 80), kind: kind, eps: isFinite(eps) && eps >= 0 ? eps : 0, current: 0, status: 'todo' };
+        },
+        text: function (it) { return str(it.title); },
+        done: null,
+        update: function (it, d) {
+          if (d.text != null || d.title != null) it.title = trim(d.text != null ? d.text : d.title).slice(0, 80);
+          if (d.kind != null) { var k = trim(d.kind).toLowerCase(); if (k === 'film' || k === 'series') it.kind = k; }
+          if (d.eps != null) { var e = parseInt(d.eps, 10); if (isFinite(e) && e >= 0) it.eps = e; }
+          return '';
+        }
+      };
+    }
+    if (widget === 'worldclock') return {
+      list: function () { return Array.isArray(hc.worldClock) ? hc.worldClock : (hc.worldClock = []); },
+      make: function (d) {
+        var zone = trim(d.text || d.name || d.zone);
+        if (!/^[A-Za-z_]+\/[A-Za-z0-9_\/+-]{1,64}$/.test(zone)) return { error: 'Use an IANA timezone, e.g. "Europe/Paris".' };
+        return zone;
+      },
+      text: function (it) { return str(it); },
+      done: null,
+      update: null
+    };
     return null;
   }
 
@@ -323,6 +399,153 @@
 
     /* ---- content ---- */
     var widget = trim(d.widget || d.type);
+    if (widget === 'examTopics') {
+      var scopeExam = trim(d.in || d.exam || d.subject);
+      var exs = Array.isArray(hubContent.exams) ? hubContent.exams : [];
+      function findExam(title) {
+        var want = trim(title).toLowerCase();
+        var exact = [], partial = [];
+        for (var ei = 0; ei < exs.length; ei++) {
+          var t = str(exs[ei] && exs[ei].title).trim().toLowerCase();
+          if (!t) continue;
+          if (t === want) exact.push(ei);
+          else if (t.indexOf(want) !== -1) partial.push(ei);
+        }
+        return exact.length ? exact[0] : (partial.length === 1 ? partial[0] : -1);
+      }
+      if (type === 'addWidgetItem') {
+        var ttext = trim(d.text || d.topic);
+        if (!ttext) return no('The topic needs text.');
+        if (!scopeExam) return no('Which exam? Add in:"<exact exam title>".');
+        var aei = findExam(scopeExam);
+        if (aei === -1) return no('No exam exactly matches "' + scopeExam + '". Add the exam first.');
+        if (!Array.isArray(exs[aei].topics)) exs[aei].topics = [];
+        exs[aei].topics.push({ t: ttext, done: false });
+        saveHubContent(); renderHubBento();
+        return ok('Added topic "' + ttext + '" to "' + str(exs[aei].title) + '".');
+      }
+      if (type === 'clearWidgetContent') {
+        if (!scopeExam) return no('Clear topics for which exam? Use in:"<exact exam title>".');
+        var cei = findExam(scopeExam);
+        if (cei === -1) return no('No exam exactly matches "' + scopeExam + '".');
+        var before = Array.isArray(exs[cei].topics) ? exs[cei].topics.length : 0;
+        exs[cei].topics = [];
+        saveHubContent(); renderHubBento();
+        return ok('Cleared ' + before + ' topic' + (before === 1 ? '' : 's') + ' from "' + str(exs[cei].title) + '".');
+      }
+      if (type === 'completeWidgetItem' || type === 'updateWidgetItem' || type === 'removeWidgetItem') {
+        var match = trim(d.match || d.text || d.topic);
+        if (!match) return no('Which topic? Use the exact topic text.');
+        var want = match.toLowerCase();
+        var hits = [];
+        for (var i = 0; i < exs.length; i++) {
+          if (scopeExam) {
+            var t = str(exs[i] && exs[i].title).trim().toLowerCase();
+            var sw = scopeExam.toLowerCase();
+            if (t !== sw && t.indexOf(sw) === -1) continue;
+          }
+          var tps = Array.isArray(exs[i] && exs[i].topics) ? exs[i].topics : [];
+          for (var j = 0; j < tps.length; j++) {
+            if (str(tps[j] && tps[j].t).trim().toLowerCase() === want) hits.push({ e: i, t: j });
+          }
+        }
+        if (!hits.length) return no('No topic exactly matches "' + match + '"' + (scopeExam ? ' in "' + scopeExam + '"' : '') + '.');
+        if (hits.length > 1) return no('More than one topic matches "' + match + '". Add in:"<exam title>" to narrow it down.');
+        var hit = hits[0], topics = exs[hit.e].topics;
+        if (type === 'removeWidgetItem') {
+          var removedT = str(topics[hit.t].t);
+          topics.splice(hit.t, 1);
+          saveHubContent(); renderHubBento();
+          return ok('Removed topic "' + removedT + '" from "' + str(exs[hit.e].title) + '".');
+        }
+        if (type === 'completeWidgetItem') {
+          topics[hit.t].done = d.done === undefined ? true : !!d.done;
+          saveHubContent(); renderHubBento();
+          return ok((topics[hit.t].done ? 'Ticked off ' : 'Un-ticked ') + '"' + str(topics[hit.t].t) + '" in "' + str(exs[hit.e].title) + '".');
+        }
+        var newT = trim(d.text || d.topic);
+        if (newT && newT !== match) {
+          topics[hit.t].t = newT;
+          saveHubContent(); renderHubBento();
+          return ok('Renamed topic "' + match + '" to "' + newT + '" in "' + str(exs[hit.e].title) + '".');
+        }
+        return ok('Nothing to change.');
+      }
+      return no('"' + str(type) + '" is not supported by exam topics.');
+    }
+
+    if (widget === 'flashcards') {
+      if (!hubContent.flashcards || typeof hubContent.flashcards !== 'object') hubContent.flashcards = { decks: {} };
+      if (!hubContent.flashcards.decks || typeof hubContent.flashcards.decks !== 'object') hubContent.flashcards.decks = {};
+      var decks = hubContent.flashcards.decks;
+      var deckName = trim(d.deck || d.subject);
+      function deckKey(name) {
+        var want = trim(name);
+        if (!want) return '';
+        var wl = want.toLowerCase();
+        var subs = (typeof _ensureStudy === 'function') ? _ensureStudy() : [];
+        for (var i = 0; i < subs.length; i++) {
+          if (str(subs[i].name).trim().toLowerCase() === wl) return str(subs[i].id);
+        }
+        return want;
+      }
+      function matchingDecks() {
+        if (deckName) {
+          var k = deckKey(deckName);
+          return decks[k] ? [k] : [];
+        }
+        return Object.keys(decks);
+      }
+      if (type === 'addWidgetItem') {
+        var front = trim(d.front || d.text || d.title || d.match);
+        var back = trim(d.back || d.answer);
+        if (!front) return no('The card needs front text (front:).');
+        var key = deckName ? deckKey(deckName) : '';
+        if (!key) return no('Which deck? Add deck:"<study subject name>".');
+        if (!Array.isArray(decks[key])) decks[key] = [];
+        decks[key].push({ id: 'fc' + Date.now() + Math.floor(Math.random() * 1000), front: front, back: back, box: 1, due: '' });
+        saveHubContent(); renderHubBento();
+        return ok('Added flashcard "' + front + '" to deck "' + deckName + '".');
+      }
+      if (type === 'completeWidgetItem') return no('Flashcards are not tick-off items — use study mode to review them.');
+      if (type === 'clearWidgetContent') {
+        var scope = matchingDecks();
+        if (deckName && !scope.length) return no('No deck "' + deckName + '" found.');
+        var cleared = 0;
+        scope.forEach(function (k) { cleared += (decks[k] || []).length; decks[k] = []; });
+        saveHubContent(); renderHubBento();
+        return ok('Cleared ' + cleared + ' card' + (cleared === 1 ? '' : 's') + (deckName ? ' from deck "' + deckName + '".' : ' from all decks.'));
+      }
+      if (type === 'updateWidgetItem' || type === 'removeWidgetItem') {
+        var fmatch = trim(d.match || d.front || d.text);
+        if (!fmatch) return no('Which card? Use the exact front text.');
+        var fw = fmatch.toLowerCase();
+        var hits = [];
+        matchingDecks().forEach(function (k) {
+          var cards = decks[k] || [];
+          for (var i = 0; i < cards.length; i++) {
+            if (str(cards[i] && cards[i].front).trim().toLowerCase() === fw) hits.push({ k: k, i: i });
+          }
+        });
+        if (!hits.length) return no('No card exactly matches "' + fmatch + '"' + (deckName ? ' in deck "' + deckName + '"' : '') + '.');
+        if (hits.length > 1) return no('More than one card matches "' + fmatch + '". Add deck:"<subject>" to narrow it down.');
+        var hit = hits[0], cards = decks[hit.k];
+        if (type === 'removeWidgetItem') {
+          var removedCard = str(cards[hit.i].front);
+          cards.splice(hit.i, 1);
+          saveHubContent(); renderHubBento();
+          return ok('Removed flashcard "' + removedCard + '".');
+        }
+        var nf = trim(d.front || d.text);
+        var nb = trim(d.back || d.answer);
+        if (nf) cards[hit.i].front = nf;
+        if (nb) cards[hit.i].back = nb;
+        saveHubContent(); renderHubBento();
+        return ok('Updated flashcard "' + str(cards[hit.i].front) + '".');
+      }
+      return no('"' + str(type) + '" is not supported by flashcards.');
+    }
+
     if (type === 'setWidgetSetting') {
       var f = trim(d.field), v = d.value;
       var pairs = {
@@ -338,7 +561,10 @@
         'currency.amount': function () { if (!hubContent.currency) hubContent.currency = { from: 'USD', to: 'EUR', amount: 1 }; hubContent.currency.amount = Math.max(0, parseFloat(v) || 0); },
         'github.username': function () { if (!hubContent.github) hubContent.github = {}; hubContent.github.username = str(v).trim().slice(0, 39); },
         'pomodoro.sessionMinutes': function () { if (!hubContent.focusCfg) hubContent.focusCfg = {}; hubContent.focusCfg.sessionMinutes = Math.min(240, Math.max(1, parseFloat(v) || 25)); },
-        'upcoming.days': function () { if (!hubContent.upcoming) hubContent.upcoming = {}; hubContent.upcoming.days = Math.min(60, Math.max(1, parseInt(v, 10) || 14)); }
+        'upcoming.days': function () { if (!hubContent.upcoming) hubContent.upcoming = {}; hubContent.upcoming.days = Math.min(60, Math.max(1, parseInt(v, 10) || 14)); },
+        'quote.text': function () { if (!hubContent.quote || typeof hubContent.quote !== 'object') hubContent.quote = {}; hubContent.quote.text = str(v).slice(0, 220); },
+        'quote.author': function () { if (!hubContent.quote || typeof hubContent.quote !== 'object') hubContent.quote = {}; hubContent.quote.author = str(v).slice(0, 80); },
+        'greeting.text': function () { hubContent.greeting = str(v).slice(0, 80); }
       };
       var fn = pairs[widget + '.' + f] || (f.indexOf('.') !== -1 ? pairs[f] : null);
       if (!fn) return no('"' + widget + '.' + f + '" is not an allowed setting.');
@@ -443,6 +669,8 @@
 
     if (type === 'addWidgetItem') {
       var item = F.make(d);
+      if (item && item.error) return no(item.error);
+      if (!item) return no('The new item needs text.');
       if (!F.text(item).trim()) return no('The new item needs text.');
       F.list().push(item);
       saveHubContent(); renderHubBento();
@@ -507,9 +735,13 @@
     [['todos', hubContent.todos], ['goals', hubContent.goals], ['priorities', hubContent.priorities],
      ['habits', hubContent.habits], ['notes', hubContent.notesList], ['links', hubContent.links],
      ['reading', hubContent.reading], ['homework', hubContent.homework], ['countdown', hubContent.countdown],
-     ['study', hubContent.study]].forEach(function (p) {
+     ['study', hubContent.study], ['birthdays', hubContent.birthdays], ['exams', hubContent.exams],
+     ['watchlist', hubContent.watchlist && hubContent.watchlist.items], ['worldclock', hubContent.worldClock]].forEach(function (p) {
       if (Array.isArray(p[1]) && p[1].length) holders.push('  - ' + p[0] + ': ' + p[1].length + ' item' + (p[1].length === 1 ? '' : 's'));
     });
+    var fcDecks = (hubContent.flashcards && hubContent.flashcards.decks) || {};
+    var fcTotal = 0; Object.keys(fcDecks).forEach(function (k) { fcTotal += (fcDecks[k] || []).length; });
+    if (fcTotal) holders.push('  - flashcards: ' + fcTotal + ' card' + (fcTotal === 1 ? '' : 's'));
     lines.push.apply(lines, holders.length ? holders : ['  (none yet)']);
     lines.push('STUDY WIDGET vs STUDY PLAN WIDGET (two DIFFERENT widgets — do not mix them up):');
     lines.push('  - study = the list of SUBJECTS and their chapters/syllabus content (what you are learning).');
@@ -535,6 +767,19 @@
         });
         lines.push('  - ' + id + ': ' + (entries.length ? entries.join(', ') : '(empty)'));
       });
+    }
+    lines.push('EDITABLE TEXT YOU CAN ADD / EDIT / REMOVE (words only — never styling):');
+    lines.push('  - existing: todos, today, goals, priorities, habits, notes (title/body), links (label/url), reading, homework, countdown, study (subjects + addStudySyllabus), weekplan');
+    lines.push('  - birthdays: addWidgetItem{widget:"birthdays", text:"Mum", date:"1990-05-12"} — date MM-DD or YYYY-MM-DD');
+    lines.push('  - exams: addWidgetItem{widget:"exams", text:"Biology final", date:"YYYY-MM-DD", tag?:"<subject>"}');
+    lines.push('  - examTopics: addWidgetItem{widget:"examTopics", in:"<exact exam title>", text:"Cell division"} | completeWidgetItem / removeWidgetItem with match:"<topic>" (+ in:)');
+    lines.push('  - flashcards: addWidgetItem{widget:"flashcards", deck:"<study subject name>", front:"...", back:"..."} | updateWidgetItem{match:"<front>", back?} | removeWidgetItem{match:"<front>"} (deck: optional)');
+    lines.push('  - watchlist: addWidgetItem{widget:"watchlist", text:"Severance", kind:"series"|"film", eps?:9}');
+    lines.push('  - worldclock: addWidgetItem{widget:"worldclock", text:"Europe/Paris"} (IANA name only) | removeWidgetItem{match:"Europe/Paris"}');
+    lines.push('  - singles via setWidgetSetting: quote.text, quote.author, greeting.text, savings.name, currency.from/to/amount, github.username, budget.monthly, pomodoro.sessionMinutes, upcoming.days');
+    lines.push('CURRENT GREETING: ' + (typeof hubContent.greeting === 'string' && hubContent.greeting ? hubContent.greeting : '(default)'));
+    if (hubContent.quote && typeof hubContent.quote === 'object') {
+      lines.push('CURRENT QUOTE: "' + str(hubContent.quote.text) + '" — ' + str(hubContent.quote.author));
     }
     return lines.join('\n');
   }

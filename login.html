@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script>
+(function(){
+  try{
+    var boot = localStorage.getItem('haven-device-theme');
+    if (boot !== 'dark' && boot !== 'light') {
+      var activeId = localStorage.getItem('haven-gsi-active');
+      var key = (activeId ? activeId + ':' : '') + 'haven-schedule-settings';
+      var raw = localStorage.getItem(key);
+      var dark = null;
+      if (raw) { try { var s = JSON.parse(raw); dark = (typeof s.darkMode === 'boolean') ? s.darkMode : null; } catch (_) {} }
+      if (dark === null) dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      boot = dark ? 'dark' : 'light';
+    }
+    document.documentElement.classList.toggle('dark', boot === 'dark');
+    document.documentElement.classList.toggle('light', boot !== 'dark');
+  } catch (_) {}
+})();
+</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
@@ -17,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Hanken+Grotesk:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=91">
+  <link rel="stylesheet" href="css/style.css?v=97">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -1408,7 +1426,7 @@
   <!-- Google Identity Services -->
   <script src="js/vendor/supabase-js.min.js"></script>
   <script src="js/supabase.js"></script>
-  <script src="js/shared.js?v=89"></script>
+  <script src="js/shared.js?v=98"></script>
   <script src="js/settings.js"></script>
   <script src="js/gsi.js"></script>
   <script src="js/supabase-sync.js"></script>

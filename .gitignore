@@ -8,3 +8,17 @@ __*.html
 .backup-*/
 __pycache__/
 *.pyc
+
+# TLS key material. A private key must never be in version control, even for
+# a local dev server — drop it from the index with `git rm --cached` and
+# reissue a new self-signed certificate locally.
+*.key
+*.crt
+*.pem
+
+# Local logs and one-off diff dumps.
+*.log
+*.diff
+
+# Deploy staging directory (see .github/workflows/deploy.yml).
+.deploy/

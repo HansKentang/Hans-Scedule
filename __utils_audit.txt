@@ -1,0 +1,19 @@
+Utilities category inventory (11 widgets):
+
+DONE (6 styles each):
+  timer      -> ring, digits, bar, dial, split, minimal
+  pomodoro   -> ring, cycle, digits, split, bar, calm
+
+HAVE STYLE SYSTEMS but need work:
+  clock      -> 5 styles: digital, analog, minimal, flip, split (needs 6th + picker)
+  weather    -> 5 styles: compact, hero, minimal, forecast, card 
+              *** CRITICAL BUG: render case IGNORES all styles, always shows "Fetching weather..." ***
+  alarm      -> 3 styles: digital, compact, card (needs 6 + picker)
+  worldclock -> 3 styles: default, cards, minimal (needs 6 + picker)
+  calendar   -> 3 styles: default, compact, list (needs 6 + picker, compact has 30 truncated nodes)
+  countdown  -> 3 styles: default, cards, minimal (needs 6 + picker)
+  calculator -> 3 styles: default, compact, history (needs 6 + picker)
+
+NO STYLE SYSTEM at all (need all 9 wiring points + 6 designs):
+  prayertime -> no styles, no picker, no wiring
+  bmkgquake  -> no styles, no picker, no wiring

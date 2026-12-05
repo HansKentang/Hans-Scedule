@@ -1209,11 +1209,16 @@ function init() {
   applyTheme();
   applyPageTheme();
   loadCompletionLog();
-  document.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => { const url = getImage(el.dataset.imageId) || ''; el.src = url; el.style.display = url ? 'block' : 'none'; });
+  if (typeof applyImages === 'function') {
+    try { applyImages(); } catch (e) {}
+  } else {
+    document.querySelectorAll('img[data-image-id], video[data-image-id]').forEach(el => { const url = getImage(el.dataset.imageId) || ''; el.src = url; el.style.display = url ? 'block' : 'none'; });
+  }
   window._onImageSaved = function(id, url) {
     document.querySelectorAll('img[data-image-id="' + id + '"], video[data-image-id="' + id + '"]').forEach(el => {
       el.src = url || '';
       el.style.display = url ? 'block' : 'none';
+      if (url && typeof _revealImage === 'function') { try { _revealImage(el); } catch (e) {} }
     });
   };
   document.addEventListener('click', function(e) {
@@ -1423,7 +1428,7 @@ function renderStreak(tasks) {
   const allTasks = (typeof state !== 'undefined' && Array.isArray(state.tasks)) ? state.tasks : tasks;
   const activeDates = new Set();
   for (const t of allTasks) {
-    if (t && t.date && !isWhiteboardTask(t)) activeDates.add(t.date);
+    if (t && t.date && !isWhiteboardTask(t) && t.completed) activeDates.add(t.date);
   }
 
   const now = new Date();
@@ -1488,7 +1493,7 @@ function renderStreak(tasks) {
 
 // ─── CHART THEME HELPERS ──────────────────────────────────
 function chartFont(size, weight) {
-  return `${weight ? weight + ' ' : ''}${size}px "Hanken Grotesk", Inter, sans-serif`;
+  return `${weight ? weight + ' ' : ''}normal ${size}px "Bebas Neue", "Hanken Grotesk", Inter, sans-serif`;
 }
 
 function hexToRgba(hex, alpha) {
@@ -1771,11 +1776,17 @@ const sleepCanvas = document.getElementById('sleepChart');
 function renderSleepAnalytics() {
   const now = new Date();
 
-  // Get last 7 days
+  // Fixed Monday–Sunday week
+  const dayOfWeek = now.getDay(); // 0 = Sunday
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+  const weekStart = new Date(now);
+  weekStart.setDate(weekStart.getDate() + mondayOffset);
+  weekStart.setHours(0, 0, 0, 0);
+
   const days = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + i);
     days.push(formatDate(d));
   }
 
@@ -1818,7 +1829,7 @@ function renderSleepAnalytics() {
     dotsEl.innerHTML = days.map(ds => {
       const log = getSleepLog(ds);
       const q = log ? log.quality : 0;
-      const label = new Date(ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' });
+      const label = new Date(ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
       const color = log
         ? 'color-mix(in srgb, var(--primary) ' + Math.round((q / 5) * 100) + '%, var(--bg-secondary))'
         : '';
@@ -1854,7 +1865,7 @@ function renderSleepChart(weekLogs, days) {
   const dayData = days.map((ds, i) => {
     const log = weekLogs.find(l => l.date === ds);
     return {
-      label: new Date(ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' }),
+      label: new Date(ds + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' }),
       mins: log ? log.duration : 0,
       quality: log ? log.quality : 0,
       hasData: !!log
@@ -1901,9 +1912,9 @@ function renderSleepChart(weekLogs, days) {
 
     // Label
     ctx.fillStyle = textColor;
-    ctx.font = chartFont(9);
+    ctx.font = chartFont(12, 'bold');
     ctx.textAlign = 'center';
-    ctx.fillText(d.label, x + barW / 2, h - pad.bottom + 12);
+    ctx.fillText(d.label, x + barW / 2, h - pad.bottom + 14);
   }
 
   // 8-hour reference line
@@ -1989,7 +2000,7 @@ function renderAnalyticsUnlocked() {
   renderSummary(tasks);
   renderCompletion(tasks);
   renderStreak(tasks);
-  renderTrendChart(state.tasks.filter(t => !isWhiteboardTask(t)));
+  renderTrendChart(tasks);
   renderTable(tasks);
   renderSleepAnalytics();
 

@@ -711,7 +711,7 @@ function gsiSignIn() {
   });
 }
 
-function gsiSignOutSupabase() { return supabaseSignOut(); }
+
 
 var _supabaseAuthHandled = false;
 
@@ -918,6 +918,7 @@ function bleedGuestDataInto(targetId) {
         if (rawKey && rawKey.indexOf('haven-') === 0 && rawKey.indexOf(':') === -1 &&
             rawKey.indexOf('haven-gsi-') !== 0 && rawKey !== 'haven-gsi-migrated' &&
             rawKey !== 'haven-device-id' && rawKey !== 'haven-device-label' &&
+            rawKey !== 'haven-device-theme' &&
             rawKey !== 'haven-admin-password' && rawKey !== 'haven-guest-default-template') {
           keys.push(rawKey);
         }
@@ -1180,7 +1181,7 @@ function _hasAccountData(prefix) {
 function migrateExistingData(id) {
   if (!id) return;
   var prefix = id + ':';
-  var DEVICE_KEYS = ['haven-device-id', 'haven-device-label', 'haven-admin-password', 'haven-guest-default-template', 'haven-synced-at'];
+  var DEVICE_KEYS = ['haven-device-id', 'haven-device-label', 'haven-admin-password', 'haven-guest-default-template', 'haven-synced-at', 'haven-device-theme'];
   try { if (__origLS.getItem('haven-gsi-migrated')) return; } catch (e) { return; }
 
   var claimed = false;
@@ -1376,6 +1377,7 @@ function openSettingsBubble() {
 
   renderSettingsNav();
   switchSettingsCategory(settingsPanelActiveCategory);
+  if (typeof applyLanguage === 'function') applyLanguage();
 
   _settingsEscHandler = function(e) { if (e.key === 'Escape') closePanel(); };
   document.addEventListener('keydown', _settingsEscHandler);
@@ -1425,6 +1427,7 @@ function renderSettingsNav() {
     { id: 'language', label: 'Language & Format', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>' },
     { id: 'behavior', label: 'General', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>' },
     { id: 'sound', label: 'Sound & Feedback', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></svg>' },
+    { id: 'notifications', label: 'Notifications', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>' },
     { id: 'shortcuts', label: 'Shortcuts', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M6 12h.01M18 12h.01M6 16h.01M18 16h.01M9 16h6"/></svg>' },
     { id: 'ai', label: 'AI Assistant', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 014 4c0 2-2 3-2 3h-4s-2-1-2-3a4 4 0 014-4z"/><path d="M8 15h8v2a2 2 0 01-2 2h-4a2 2 0 01-2-2v-2z"/><line x1="12" y1="19" x2="12" y2="22"/></svg>' },
     { id: 'privacy', label: 'Storage & Privacy', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>' },
@@ -1460,6 +1463,7 @@ function switchSettingsCategory(cat) {
     case 'language': renderLanguageSettings(content); break;
     case 'behavior': renderBehaviorSettings(content); break;
     case 'sound': renderSoundSettings(content); break;
+    case 'notifications': renderNotificationsSettings(content); break;
     case 'shortcuts': renderShortcutsSettings(content); break;
     case 'ai': renderAISettings(content); break;
     case 'privacy': renderPrivacySettings(content); break;
@@ -1776,6 +1780,15 @@ function renderAppearanceSettings(el) {
       '</div>' +
     '</div>' +
     '<div class="set-group">' +
+      '<div class="set-row set-row-stack">' +
+        '<div class="set-row-left"><div class="set-row-label">Text size</div><div class="set-row-desc">Small, medium, large or super large</div></div>' +
+        '<div class="set-seg" id="setTextSizeSeg" role="group" aria-label="Text size">' +
+          '<button data-text-size="small" title="Small" aria-label="Small">S</button>' +
+          '<button data-text-size="medium" title="Medium" aria-label="Medium">M</button>' +
+          '<button data-text-size="large" title="Large" aria-label="Large">L</button>' +
+          '<button data-text-size="xlarge" title="Super large" aria-label="Super large">XL</button>' +
+        '</div>' +
+      '</div>' +
       '<div class="set-row">' +
         '<div class="set-row-left"><div class="set-row-label">Compact mode</div><div class="set-row-desc">Tighter spacing throughout the app</div></div>' +
         '<button class="set-toggle' + (state.compactMode ? ' on' : '') + '" id="setDisplayCompactToggle"></button>' +
@@ -1799,6 +1812,18 @@ function renderAppearanceSettings(el) {
   document.getElementById('setThemeToggle')?.addEventListener('click', function() {
     if (typeof toggleTheme !== 'undefined') toggleTheme();
     this.classList.toggle('on');
+  });
+
+  var _tsCur = (state.textSize === 'small' || state.textSize === 'large' || state.textSize === 'xlarge') ? state.textSize : 'medium';
+  document.querySelectorAll('#setTextSizeSeg button').forEach(function(b) {
+    b.classList.toggle('on', b.getAttribute('data-text-size') === _tsCur);
+    b.addEventListener('click', function() {
+      state.textSize = this.getAttribute('data-text-size');
+      var sel = this.getAttribute('data-text-size');
+      document.querySelectorAll('#setTextSizeSeg button').forEach(function(x) { x.classList.toggle('on', x.getAttribute('data-text-size') === sel); });
+      if (typeof applyTextSize === 'function') applyTextSize();
+      if (typeof saveState === 'function') saveState();
+    });
   });
 
   document.getElementById('setDisplayCompactToggle')?.addEventListener('click', function() {
@@ -2024,6 +2049,8 @@ function renderAISettings(el) {
       persistKey(v, false);
     });
 
+    // A pasted key is saved even if Save is missed. 20 chars avoids storing a
+    // half-typed value; real keys are 35-80 chars.
     keyInput.addEventListener('blur', function() {
       var v = this.value.trim();
       if (v.length >= 20 && v !== getProviderKey(providerSel.value)) persistKey(v, true);
@@ -2142,19 +2169,19 @@ function renderLanguageSettings(el) {
   var savedTimeFormat = '12h'; try { savedTimeFormat = localStorage.getItem('haven-time-format') || '12h'; } catch(e) {}
 
   el.innerHTML =
-    '<h3>Language & Format</h3>' +
-    '<div class="set-desc">Choose how the app displays language and time</div>' +
+    '<h3>' + t('lang.title') + '</h3>' +
+    '<div class="set-desc">' + t('lang.desc') + '</div>' +
     '<div class="set-group">' +
       '<div class="set-row">' +
-        '<div class="set-row-left"><div class="set-row-label">Language</div><div class="set-row-desc">UI language</div></div>' +
+        '<div class="set-row-left"><div class="set-row-label">' + t('account.language') + '</div><div class="set-row-desc">' + t('account.langDesc') + '</div></div>' +
         '<div class="set-row-control"><select class="set-select" id="setLang"><option value="en">' + t('lang.en') + '</option><option value="id">' + t('lang.id') + '</option><option value="zh">' + t('lang.zh') + '</option></select></div>' +
       '</div>' +
       '<div class="set-row">' +
-        '<div class="set-row-left"><div class="set-row-label">Week starts on</div><div class="set-row-desc">First day of the week on calendars</div></div>' +
-        '<div class="set-row-control"><select class="set-select" id="setWeekStart"><option value="monday">Monday</option><option value="sunday">Sunday</option></select></div>' +
+        '<div class="set-row-left"><div class="set-row-label">' + t('account.weekStart') + '</div><div class="set-row-desc">First day of the week on calendars</div></div>' +
+        '<div class="set-row-control"><select class="set-select" id="setWeekStart"><option value="monday">' + t('common.monday') + '</option><option value="sunday">' + t('common.sunday') + '</option></select></div>' +
       '</div>' +
       '<div class="set-row">' +
-        '<div class="set-row-left"><div class="set-row-label">Time format</div><div class="set-row-desc">12-hour or 24-hour clock</div></div>' +
+        '<div class="set-row-left"><div class="set-row-label">' + t('account.timeFormat') + '</div><div class="set-row-desc">12-hour or 24-hour clock</div></div>' +
         '<div class="set-row-control"><select class="set-select" id="setTimeFormat"><option value="12h">12h</option><option value="24h">24h</option></select></div>' +
       '</div>' +
     '</div>';
@@ -2199,9 +2226,9 @@ function renderBehaviorSettings(el) {
 function renderSoundSettings(el) {
   var chimeCategories = [
     { name:'Bells', keys:['classic','dingdong','elegant','jingle','phone'] },
-    { name:'Notifications', keys:['notif','notif_klick','notif_bim','notif_good'] },
-    { name:'UI', keys:['click','soft','triple','warp'] },
-    { name:'Achievement', keys:['modern','success','level_done'] }
+    { name:'Notifications', keys:['notif','notif_klick'] },
+    { name:'UI', keys:['notif_bim','soft','warp'] },
+    { name:'Achievement', keys:['modern','success'] }
   ];
   var favorites = [];
   try { favorites = JSON.parse(localStorage.getItem('haven-chime-favorites') || '[]'); } catch(e) {}
@@ -2263,21 +2290,6 @@ function renderSoundSettings(el) {
       '</div>' +
       '<input type="range" id="setChimeVolume" min="0" max="1" step="0.01" value="' + vol.toFixed(2) + '" style="width:100%;margin-top:4px;accent-color:var(--accent)">' +
       '<div class="ch-active-label" id="setChimeName">' + (CHIME_SOUNDS[state.chimeSound] ? CHIME_SOUNDS[state.chimeSound].label : 'Success') + '</div>' +
-    '</div>' +
-
-    '<div class="set-group" style="margin-top:10px">' +
-      '<div class="set-row">' +
-        '<div class="set-row-left"><div class="set-row-label">Browser notifications</div><div class="set-row-desc">Reminders for tasks and timers</div></div>' +
-        '<button class="set-toggle' + (state.notifications !== false ? ' on' : '') + '" id="setNotifToggle"></button>' +
-      '</div>' +
-      '<div class="set-row">' +
-        '<div class="set-row-left"><div class="set-row-label">Vibration</div><div class="set-row-desc">Haptic feedback on supported devices</div></div>' +
-        '<button class="set-toggle' + (state.vibrate !== false ? ' on' : '') + '" id="setVibrateToggle"></button>' +
-      '</div>' +
-      '<div class="set-row">' +
-        '<div class="set-row-left"><div class="set-row-label">Toast duration</div><div class="set-row-desc">How long notifications stay on screen</div></div>' +
-        '<div class="set-row-control"><select class="set-select" id="setToastDur"><option value="2000">2s</option><option value="4000">4s</option><option value="6000">6s</option></select></div>' +
-      '</div>' +
     '</div>';
 
   document.getElementById('setSoundToggle').addEventListener('click', function() {
@@ -2367,12 +2379,82 @@ function renderSoundSettings(el) {
       saveState();
     });
   }
+}
+
+function renderNotificationsSettings(el) {
+  el.innerHTML =
+    '<h3>Notifications</h3>' +
+    '<div class="set-desc">Reminders, toasts and due-date alerts</div>' +
+    '<div class="set-group">' +
+      '<div class="set-row">' +
+        '<div class="set-row-left"><div class="set-row-label">Browser notifications</div><div class="set-row-desc">Reminders for tasks and timers</div></div>' +
+        '<button class="set-toggle' + (state.notifications !== false ? ' on' : '') + '" id="setNotifToggle"></button>' +
+      '</div>' +
+      '<div class="set-row">' +
+        '<div class="set-row-left"><div class="set-row-label">Vibration</div><div class="set-row-desc">Haptic feedback on supported devices</div></div>' +
+        '<button class="set-toggle' + (state.vibrate !== false ? ' on' : '') + '" id="setVibrateToggle"></button>' +
+      '</div>' +
+      '<div class="set-row">' +
+        '<div class="set-row-left"><div class="set-row-label">Toast duration</div><div class="set-row-desc">How long notifications stay on screen</div></div>' +
+        '<div class="set-row-control"><select class="set-select" id="setToastDur"><option value="2000">2s</option><option value="4000">4s</option><option value="6000">6s</option></select></div>' +
+      '</div>' +
+      '<div class="set-row">' +
+        '<div class="set-row-left"><div class="set-row-label">Auto-open inbox on launch</div><div class="set-row-desc">Open the inbox drawer when the app starts</div></div>' +
+        '<button class="set-toggle' + (localStorage.getItem(getStoragePrefix() + 'haven-inbox-autoopen') === '1' ? ' on' : '') + '" id="setInboxAutoOpen"></button>' +
+      '</div>' +
+      '<div class="set-row">' +
+        '<div class="set-row-left"><div class="set-row-label">Clear inbox</div><div class="set-row-desc">Delete all notifications</div></div>' +
+        '<button class="inbox-hdr-btn" id="setInboxClear">Clear</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="set-group" style="margin-top:10px">' +
+      '<div class="set-row" style="padding-bottom:4px"><div class="set-row-left"><div class="set-row-label">Due-date reminders</div><div class="set-row-desc">Notify before homework, exams, countdowns, birthdays, goals and study plan are due</div></div></div>' +
+      (function() {
+        var prefs = (typeof getDueNotifPrefs === 'function') ? getDueNotifPrefs() : {};
+        var labels = { tasks:'Schedule tasks', homework:'Homework', exams:'Exams', countdowns:'Countdowns', birthdays:'Birthdays', goals:'Goals', studyplan:'Study plan' };
+        var html = '';
+        Object.keys(labels).forEach(function(k) {
+          var on = (prefs[k] !== false);
+          html += '<div class="set-row">' +
+            '<div class="set-row-left"><div class="set-row-label">' + labels[k] + '</div></div>' +
+            '<button class="set-toggle' + (on ? ' on' : '') + '" data-due-pref="' + k + '"></button>' +
+          '</div>';
+        });
+        return html;
+      })() +
+    '</div>';
 
   document.getElementById('setNotifToggle').addEventListener('click', function() {
     state.notifications = !(state.notifications !== false);
     this.classList.toggle('on', state.notifications);
     if (state.notifications) requestNotifPermission();
     saveState();
+  });
+  var _inboxAutoBtn = document.getElementById('setInboxAutoOpen');
+  if (_inboxAutoBtn) {
+    _inboxAutoBtn.addEventListener('click', function() {
+      var on = this.classList.contains('on');
+      this.classList.toggle('on', !on);
+      try { localStorage.setItem(getStoragePrefix() + 'haven-inbox-autoopen', !on ? '1' : '0'); } catch (e) {}
+    });
+  }
+  var _inboxClearBtn = document.getElementById('setInboxClear');
+  if (_inboxClearBtn) {
+    _inboxClearBtn.addEventListener('click', function() {
+      if (typeof inboxItems !== 'undefined') { inboxItems = []; }
+      try { saveInbox(); } catch (e) {}
+      try { if (typeof inboxRenderBadge === 'function') inboxRenderBadge(); } catch (e) {}
+      try { if (typeof inboxRenderList === 'function') inboxRenderList(); } catch (e) {}
+      if (typeof showToast === 'function') showToast('Inbox cleared', 'success', 2000);
+    });
+  }
+  document.querySelectorAll('[data-due-pref]').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var type = btn.getAttribute('data-due-pref');
+      var on = !btn.classList.contains('on');
+      btn.classList.toggle('on', on);
+      try { if (typeof setDueNotifPref === 'function') setDueNotifPref(type, on); } catch (e) {}
+    });
   });
   document.getElementById('setVibrateToggle').addEventListener('click', function() {
     state.vibrate = !(state.vibrate !== false);
@@ -2400,7 +2482,7 @@ function renderShortcutsSettings(el) {
     mk('Esc', 'Close any open modal')
   ];
   if (typeof state !== 'undefined' && state.editMode) {
-    items.push(mk('\u2191 \u2193 \u2190 \u2192', 'Nudge bubble'));
+    items.push(mk('↑ ↓ ← →', 'Nudge bubble'));
   }
   el.innerHTML =
     '<h3>Shortcuts</h3>' +

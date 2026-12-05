@@ -1,11 +1,11 @@
 /* ============================================
-   HavÃ«n Schedule â€” Admin Panel Logic
-   v3.0 â€” Full-featured admin experience
+   Havën Schedule — Admin Panel Logic
+   v3.0 — Full-featured admin experience
    ============================================ */
 (function() {
   'use strict';
 
-  /* â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── Constants ─────────────────────────────────────── */
   var ADMIN_PASS_KEY = 'haven-admin-password';
   var ADMIN_PASS_DEFAULT = 'MjcwODEw';
   var ADMIN_PRESETS_KEY = 'haven-admin-presets';
@@ -59,12 +59,12 @@
     { key: 'haven-routine', label: 'Daily Routine', group: 'Profile' },
   ];
 
-  /* â”€â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── State ──────────────────────────────────────────── */
   var _currentTab = 'dashboard';
   var _adminAuthed = sessionStorage.getItem('haven-admin-authed') === 'true';
   var toastTimeout = null;
 
-  /* â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── Helpers ────────────────────────────────────────── */
   function esc(s) {
     if (s == null) return '';
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -93,15 +93,22 @@
 
   function showToast(msg, type, duration) {
     var el = $('adminToast');
-    if (!el) return;
-    el.textContent = msg;
-    el.className = 'admin-toast' + (type ? ' ' + type : '');
-    clearTimeout(toastTimeout);
-    void el.offsetWidth;
-    el.classList.add('show');
-    toastTimeout = setTimeout(function() {
-      el.classList.remove('show');
-    }, duration || 2000);
+    if (el) {
+      el.textContent = msg;
+      el.className = 'admin-toast' + (type ? ' ' + type : '');
+      clearTimeout(toastTimeout);
+      void el.offsetWidth;
+      el.classList.add('show');
+      toastTimeout = setTimeout(function() {
+        el.classList.remove('show');
+      }, duration || 2000);
+    }
+    try {
+      if (typeof inboxCapture === 'function') {
+        var plain = String(msg || '').replace(/<[^>]*>/g, '').trim();
+        if (plain) inboxCapture(plain, '', { tag: 'admin-' + type + '-' + plain.slice(0, 40) });
+      }
+    } catch (e) {}
   }
 
   function showError(msg) {
@@ -233,7 +240,7 @@
     closeModal();
   };
 
-  /* â”€â”€â”€ Tab System â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── Tab System ────────────────────────────────────── */
   var TAB_DEFS = [
     { id: 'dashboard', label: 'Dashboard', icon: '<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>' },
     { id: 'pages', label: 'Pages', icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' },
@@ -314,7 +321,7 @@
     }
   }
 
-  /* â”€â”€â”€ DASHBOARD TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── DASHBOARD TAB ──────────────────────────────────── */
   var PAGE_GROUPS = [
     { group: 'App', items: [
       { href: 'index.html', label: 'Hub', desc: 'Bento canvas, sleep, gallery cards' },
@@ -351,8 +358,8 @@
     PAGE_GROUPS.forEach(function(g) { count += g.items.length; });
 
     var html = '<div class="ad-toolbar">'
-      + '<input type="text" class="admin-search" id="adPageSearch" placeholder="Filter pagesâ€¦" autocomplete="off" spellcheck="false">'
-      + '<span class="ad-dash-sub">' + count + ' pages Â· ctrl/cmd-click opens in a new tab</span>'
+      + '<input type="text" class="admin-search" id="adPageSearch" placeholder="Filter pages…" autocomplete="off" spellcheck="false">'
+      + '<span class="ad-dash-sub">' + count + ' pages · ctrl/cmd-click opens in a new tab</span>'
       + '</div>';
 
     PAGE_GROUPS.forEach(function(g) {
@@ -479,7 +486,7 @@
       html += '<div class="ad-dash-sub" style="margin-top:6px">No sleep logs yet</div>';
     } else {
       recentSleeps.forEach(function(s) {
-        html += '<div class="ad-dash-act"><span class="ad-dash-act-dot" style="background:#6366f1"></span><span>' + esc(s.date || '') + ' â€” ' + esc(s.bedtime || '') + ' to ' + esc(s.wakeTime || '') + '</span><span class="ad-dash-sub" style="margin-left:auto">' + (s.quality ? 'â˜…'.repeat(s.quality) : '') + '</span></div>';
+        html += '<div class="ad-dash-act"><span class="ad-dash-act-dot" style="background:#6366f1"></span><span>' + esc(s.date || '') + ' — ' + esc(s.bedtime || '') + ' to ' + esc(s.wakeTime || '') + '</span><span class="ad-dash-sub" style="margin-left:auto">' + (s.quality ? '★'.repeat(s.quality) : '') + '</span></div>';
       });
     }
     html += '</div>';
@@ -501,7 +508,7 @@
     el.innerHTML = html;
   }
 
-  /* â”€â”€â”€ STORAGE EXPLORER TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── STORAGE EXPLORER TAB ───────────────────────────── */
   function renderStorageExplorer() {
     var el = $('panelStorage');
     if (!el) return;
@@ -545,7 +552,7 @@
       try { JSON.parse(val); isJSON = true; } catch(e) {}
       var typeStr = isJSON ? 'JSON' : (val && val.indexOf('data:image') === 0 ? 'Image' : (val && val.indexOf('data:') === 0 ? 'DataURL' : 'String'));
       var escKey = esc(key.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-      html += '<tr><td class="ad-tcell-key" title="' + esc(key) + '">' + (isDeviceKey(key) ? 'ðŸ”’ ' : '') + esc(key.length > 50 ? key.slice(0, 50) + '...' : key) + '</td>';
+      html += '<tr><td class="ad-tcell-key" title="' + esc(key) + '">' + (isDeviceKey(key) ? '🔒 ' : '') + esc(key.length > 50 ? key.slice(0, 50) + '...' : key) + '</td>';
       html += '<td>' + sizeStr + '</td>';
       html += '<td>' + typeStr + '</td>';
       html += '<td class="ad-tcell-actions">';
@@ -628,7 +635,7 @@
     };
   }
 
-  /* â”€â”€â”€ TASK MANAGER TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── TASK MANAGER TAB ──────────────────────────────── */
   function renderTaskManager() {
     var el = $('panelTasks');
     if (!el) return;
@@ -698,16 +705,16 @@
     filtered.forEach(function(task) {
       var tagLabel = (typeof TAG_LABELS !== 'undefined' && TAG_LABELS[task.tag]) ? TAG_LABELS[task.tag] : (task.tag || 'none');
       var checked = task.completed ? ' checked' : '';
-      var timeStr = task.startTime ? (formatTimeAMPM(task.startTime) + (task.endTime ? ' - ' + formatTimeAMPM(task.endTime) : '')) : 'â€”';
+      var timeStr = task.startTime ? (formatTimeAMPM(task.startTime) + (task.endTime ? ' - ' + formatTimeAMPM(task.endTime) : '')) : '—';
       var escId = esc(String(task.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
       html += '<tr class="' + (task.completed ? 'ad-row-done' : '') + '">';
       html += '<td><input type="checkbox" class="ad-task-cb" data-id="' + esc(task.id) + '" onchange="window._adUpdateBulkBar()"></td>';
       html += '<td><span class="ad-tcell-title">' + esc(task.title || 'Untitled') + '</span></td>';
       html += '<td><span class="ad-tag-chip" style="background:var(--tag-' + task.tag + '-bg,var(--accent-soft));color:var(--tag-' + task.tag + '-text,var(--text-secondary))">' + esc(tagLabel) + '</span></td>';
-      html += '<td>' + esc(task.date || 'â€”') + '</td>';
+      html += '<td>' + esc(task.date || '—') + '</td>';
       html += '<td style="font-size:0.7rem;color:var(--text-tertiary)">' + timeStr + '</td>';
       html += '<td><input type="checkbox" ' + checked + ' onchange="window._adToggleTask(\'' + escId + '\',this.checked)"></td>';
-      html += '<td><button class="admin-btn small" onclick="window._adDeleteTask(\'' + escId + '\')" title="Delete">âœ•</button></td>';
+      html += '<td><button class="admin-btn small" onclick="window._adDeleteTask(\'' + escId + '\')" title="Delete">✕</button></td>';
       html += '</tr>';
     });
     html += '</tbody></table></div>';
@@ -778,7 +785,7 @@
     };
   }
 
-  /* â”€â”€â”€ GOALS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── GOALS TAB ──────────────────────────────────────── */
   function renderGoalsPanel() {
     var el = $('panelGoals');
     if (!el) return;
@@ -792,7 +799,7 @@
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Goals</div><div class="ad-dash-value">' + goals.length + '</div><div class="ad-dash-sub">total goals</div></div>';
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Completed</div><div class="ad-dash-value">' + goals.filter(function(g){return g.status==='done';}).length + '</div><div class="ad-dash-sub">status = done</div></div>';
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Resolutions</div><div class="ad-dash-value">' + resolutions.length + '</div><div class="ad-dash-sub">weekly habits</div></div>';
-    html += '<div class="ad-dash-card"><div class="ad-dash-label">Manifesto</div><div class="ad-dash-value" style="font-size:0.8rem;font-style:italic">' + esc((manifesto.text || 'â€”').slice(0, 60)) + '</div></div>';
+    html += '<div class="ad-dash-card"><div class="ad-dash-label">Manifesto</div><div class="ad-dash-value" style="font-size:0.8rem;font-style:italic">' + esc((manifesto.text || '—').slice(0, 60)) + '</div></div>';
 
     html += '<div class="ad-dash-card full"><div class="ad-dash-label">Goals</div>';
     if (goals.length === 0) {
@@ -821,7 +828,7 @@
       html += '<div class="ad-table-wrap"><table class="ad-table"><thead><tr><th>Title</th><th>Category</th><th>Week Checks</th></tr></thead><tbody>';
       resolutions.forEach(function(r) {
         var checks = r.weekChecks ? Object.keys(r.weekChecks).length : 0;
-        html += '<tr><td>' + esc(r.title || '') + '</td><td><span class="ad-tag-chip">' + esc(r.category || 'â€”') + '</span></td><td>' + checks + '</td></tr>';
+        html += '<tr><td>' + esc(r.title || '') + '</td><td><span class="ad-tag-chip">' + esc(r.category || '—') + '</span></td><td>' + checks + '</td></tr>';
       });
       html += '</tbody></table></div>';
     }
@@ -858,7 +865,7 @@
     };
   }
 
-  /* â”€â”€â”€ TAGS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── TAGS TAB ───────────────────────────────────────── */
   function renderTagsPanel() {
     var el = $('panelTags');
     if (!el) return;
@@ -885,7 +892,7 @@
       html += '<tr><td class="ad-tcell-key">' + esc(tag) + '</td>';
       html += '<td>' + esc(label) + '</td>';
       html += '<td><span class="ad-tag-chip">' + (isBuiltin ? 'Built-in' : 'Custom') + '</span></td>';
-      html += '<td>' + (subList.length ? esc(subList.join(', ')) : 'â€”') + '</td>';
+      html += '<td>' + (subList.length ? esc(subList.join(', ')) : '—') + '</td>';
       html += '<td class="ad-tcell-actions">';
       if (!isBuiltin) {
         html += '<button class="admin-btn small danger" onclick="window._adDeleteTag(\'' + escTag + '\')">Del</button>';
@@ -899,7 +906,7 @@
       if (!id || tagOrder.indexOf(id) !== -1) return;
       var escTag = esc(String(id).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
       html += '<tr><td class="ad-tcell-key">' + esc(id) + '</td><td>' + esc(t.name || id) + '</td>';
-      html += '<td><span class="ad-tag-chip" style="background:' + esc(t.color || 'var(--accent-soft)') + '">Custom</span></td><td>â€”</td>';
+      html += '<td><span class="ad-tag-chip" style="background:' + esc(t.color || 'var(--accent-soft)') + '">Custom</span></td><td>—</td>';
       html += '<td class="ad-tcell-actions"><button class="admin-btn small danger" onclick="window._adDeleteTag(\'' + escTag + '\')">Del</button></td></tr>';
     });
     html += '</tbody></table></div></div>';
@@ -964,7 +971,7 @@
     };
   }
 
-  /* â”€â”€â”€ BENTO / PRESETS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── BENTO / PRESETS TAB ────────────────────────────── */
   function renderBentoPanel() {
     var el = $('panelBento');
     if (!el) return;
@@ -986,7 +993,7 @@
     } else {
       html += '<div class="ad-table-wrap" style="max-height:30vh"><table class="ad-table"><thead><tr><th>Type</th><th>X</th><th>Y</th><th>W</th><th>H</th></tr></thead><tbody>';
       layout.forEach(function(item) {
-        html += '<tr><td class="ad-tcell-key">' + esc(item.t || '?') + '</td><td>' + esc(String(item.x != null ? item.x : 'â€”')) + '</td><td>' + esc(String(item.y != null ? item.y : 'â€”')) + '</td><td>' + esc(String(item.w != null ? item.w : 'â€”')) + '</td><td>' + esc(String(item.h != null ? item.h : 'â€”')) + '</td></tr>';
+        html += '<tr><td class="ad-tcell-key">' + esc(item.t || '?') + '</td><td>' + esc(String(item.x != null ? item.x : '—')) + '</td><td>' + esc(String(item.y != null ? item.y : '—')) + '</td><td>' + esc(String(item.w != null ? item.w : '—')) + '</td><td>' + esc(String(item.h != null ? item.h : '—')) + '</td></tr>';
       });
       html += '</tbody></table></div>';
     }
@@ -1005,9 +1012,9 @@
         var isActive = p.id === activeId;
         var escId = esc(String(p.id).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
         html += '<tr><td style="color:var(--text-primary);font-weight:500">' + esc(p.name) + '</td>';
-        html += '<td>' + esc(p.updatedAt ? new Date(p.updatedAt).toLocaleDateString() : 'â€”') + '</td>';
+        html += '<td>' + esc(p.updatedAt ? new Date(p.updatedAt).toLocaleDateString() : '—') + '</td>';
         html += '<td>' + wcount + '</td>';
-        html += '<td>' + (isActive ? '<span class="ad-tag-chip" style="background:var(--accent);color:var(--text-inverse)">Active</span>' : 'â€”') + '</td>';
+        html += '<td>' + (isActive ? '<span class="ad-tag-chip" style="background:var(--accent);color:var(--text-inverse)">Active</span>' : '—') + '</td>';
         html += '<td class="ad-tcell-actions">';
         if (!isActive) html += '<button class="admin-btn small" onclick="window._adSetActivePreset(\'' + escId + '\')">Set Active</button>';
         html += '<button class="admin-btn small" onclick="window._adApplyPreset(\'' + escId + '\')">Apply</button>';
@@ -1047,7 +1054,7 @@
     };
   }
 
-  /* â”€â”€â”€ DATA MANAGER TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── DATA MANAGER TAB ──────────────────────────────── */
   function collectHavenKeys() {
     var _raw = rawLS();
     var front = _adActivePrefix();
@@ -1110,7 +1117,7 @@
       var size = val ? (s.key.length + String(val).length) : 0;
       var sizeStr = size > 1024 ? (size / 1024).toFixed(1) + ' KB' : size + ' B';
       var escKey = esc(s.key.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-      html += '<tr><td>' + esc(s.label) + '</td><td><span class="ad-tag-chip">' + esc(s.group || 'â€”') + '</span></td><td>' + sizeStr + '</td><td class="ad-tcell-actions">';
+      html += '<tr><td>' + esc(s.label) + '</td><td><span class="ad-tag-chip">' + esc(s.group || '—') + '</span></td><td>' + sizeStr + '</td><td class="ad-tcell-actions">';
       html += '<button class="admin-btn small" onclick="window._adViewSection(\'' + escKey + '\')">View</button>';
       html += '<button class="admin-btn small danger" onclick="window._adClearSection(\'' + escKey + '\',\'' + esc(s.label.replace(/'/g, "\\'")) + '\')">Clear</button>';
       html += '</td></tr>';
@@ -1129,7 +1136,7 @@
         var size = val ? (k.logical.length + String(val).length) : 0;
         var sizeStr = size > 1024 ? (size / 1024).toFixed(1) + ' KB' : size + ' B';
         var escKey = esc(k.logical.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-        html += '<tr><td class="ad-tcell-key">' + (k.device ? 'ðŸ”’ ' : '') + esc(k.logical) + '</td><td>' + sizeStr + '</td>';
+        html += '<tr><td class="ad-tcell-key">' + (k.device ? '🔒 ' : '') + esc(k.logical) + '</td><td>' + sizeStr + '</td>';
         html += '<td class="ad-tcell-actions"><button class="admin-btn small" onclick="window._adViewSection(\'' + escKey + '\')">View</button><button class="admin-btn small danger" onclick="window._adClearSection(\'' + escKey + '\',\'' + esc(k.logical.replace(/'/g, "\\'")) + '\')">Clear</button></td></tr>';
       });
       html += '</tbody></table></div></div>';
@@ -1178,7 +1185,7 @@
       renderDataManager();
     };
     window._adClearAppData = function() {
-      if (!confirm('Clear ALL HavÃ«n app data? This will remove tasks, settings, everything!')) return;
+      if (!confirm('Clear ALL Havën app data? This will remove tasks, settings, everything!')) return;
       if (!confirm('Device keys (admin password, presets, accounts, API key) will be preserved. Continue?')) return;
       var _raw = rawLS();
       var doomed = [];
@@ -1199,7 +1206,7 @@
         }
         for (var j = 0; j < doomed.length; j++) _raw.removeItem(doomed[j]);
       } catch(e) {}
-      showToast('Cleared ' + doomed.length + ' HavÃ«n keys', 'success');
+      showToast('Cleared ' + doomed.length + ' Havën keys', 'success');
       renderDataManager();
     };
     window._adQuickBackup = function() {
@@ -1259,24 +1266,24 @@
     };
   }
 
-  /* â”€â”€â”€ SLEEP TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── SLEEP TAB ──────────────────────────────────────── */
   function renderSleepPanel() {
     var el = $('panelSleep');
     if (!el) return;
     var logs = getLSJSON('haven-schedule-sleep') || [];
     var targets = getLSJSON('haven-schedule-sleep-targets') || {};
-    var html = '<div class="ad-toolbar"><span class="ad-dash-sub">' + logs.length + ' total logs Â· target bedtime ' + esc(targets.targetBedtime || '23:00') + ' / wake ' + esc(targets.targetWakeTime || '07:00') + '</span></div>';
+    var html = '<div class="ad-toolbar"><span class="ad-dash-sub">' + logs.length + ' total logs · target bedtime ' + esc(targets.targetBedtime || '23:00') + ' / wake ' + esc(targets.targetWakeTime || '07:00') + '</span></div>';
     html += '<div class="ad-table-wrap" style="max-height:60vh"><table class="ad-table"><thead><tr><th>Date</th><th>Bedtime</th><th>Wake</th><th>Duration</th><th>Quality</th><th>Notes</th><th>Actions</th></tr></thead><tbody>';
     if (logs.length === 0) {
       html += '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-tertiary)">No sleep logs yet</td></tr>';
     }
     var sorted = logs.slice().sort(function(a, b) { return (b.date || '').localeCompare(a.date || ''); });
     sorted.forEach(function(log) {
-      var durStr = log.duration ? (Math.floor(log.duration/60) + 'h ' + (log.duration%60) + 'm') : 'â€”';
+      var durStr = log.duration ? (Math.floor(log.duration/60) + 'h ' + (log.duration%60) + 'm') : '—';
       var stars = '';
-      for (var q = 0; q < (log.quality || 0); q++) stars += 'â˜…';
+      for (var q = 0; q < (log.quality || 0); q++) stars += '★';
       var escId = esc(String(log.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-      html += '<tr><td>' + esc(log.date || 'â€”') + '</td><td>' + esc(log.bedtime || 'â€”') + '</td><td>' + esc(log.wakeTime || 'â€”') + '</td><td>' + durStr + '</td><td>' + stars + '</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((log.notes || '').slice(0, 40)) + '</td>';
+      html += '<tr><td>' + esc(log.date || '—') + '</td><td>' + esc(log.bedtime || '—') + '</td><td>' + esc(log.wakeTime || '—') + '</td><td>' + durStr + '</td><td>' + stars + '</td><td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((log.notes || '').slice(0, 40)) + '</td>';
       html += '<td><button class="admin-btn small danger" onclick="window._adDeleteSleep(\'' + escId + '\')">Del</button></td></tr>';
     });
     html += '</tbody></table></div>';
@@ -1291,7 +1298,7 @@
     };
   }
 
-  /* â”€â”€â”€ FINANCE TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── FINANCE TAB ────────────────────────────────────── */
   function renderFinancePanel() {
     var el = $('panelFinance');
     if (!el) return;
@@ -1310,7 +1317,7 @@
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Wallet</div><div class="ad-dash-value">$' + (wallet.balance || 0).toFixed(2) + '</div><div class="ad-dash-sub">' + ((wallet.history || []).length) + ' history entries</div></div>';
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Income</div><div class="ad-dash-value" style="color:var(--accent)">$' + income.toFixed(2) + '</div><div class="ad-dash-sub">' + txns.filter(function(t){return t.type==='income';}).length + ' transactions</div></div>';
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Expenses</div><div class="ad-dash-value" style="color:#ef4444">$' + expense.toFixed(2) + '</div><div class="ad-dash-sub">' + txns.filter(function(t){return t.type!=='income';}).length + ' transactions</div></div>';
-    html += '<div class="ad-dash-card"><div class="ad-dash-label">Net</div><div class="ad-dash-value">$' + (income - expense).toFixed(2) + '</div><div class="ad-dash-sub">income âˆ’ expenses</div></div>';
+    html += '<div class="ad-dash-card"><div class="ad-dash-label">Net</div><div class="ad-dash-value">$' + (income - expense).toFixed(2) + '</div><div class="ad-dash-sub">income − expenses</div></div>';
 
     html += '<div class="ad-dash-card full"><div class="ad-dash-label">Edit Balances</div><div class="ad-dash-row">';
     html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:0.72rem">Piggy:</span><input type="number" id="adPiggyVal" step="0.01" value="' + (piggy.balance || 0).toFixed(2) + '" class="ad-raw-input" style="width:100px"><button class="admin-btn small" onclick="window._adSetPiggy()">Set</button></div>';
@@ -1324,9 +1331,9 @@
     }
     txns.slice().sort(function(a,b){return (b.date||'').localeCompare(a.date||'');}).slice(0, 40).forEach(function(t) {
       var amt = Number(t.amount) || 0;
-      html += '<tr><td>' + esc(t.date || 'â€”') + '</td>';
+      html += '<tr><td>' + esc(t.date || '—') + '</td>';
       html += '<td><span class="ad-tag-chip">' + esc(t.type || 'expense') + '</span></td>';
-      html += '<td>' + esc(t.category || 'â€”') + '</td>';
+      html += '<td>' + esc(t.category || '—') + '</td>';
       html += '<td style="color:' + (t.type === 'income' ? 'var(--accent)' : '#ef4444') + '">' + (t.type === 'income' ? '+' : '-') + '$' + amt.toFixed(2) + '</td>';
       html += '<td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(t.note || '') + '</td></tr>';
     });
@@ -1351,7 +1358,7 @@
     };
   }
 
-  /* â”€â”€â”€ ACTIVITY TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── ACTIVITY TAB ───────────────────────────────────── */
   function renderActivityPanel() {
     var el = $('panelActivity');
     if (!el) return;
@@ -1363,8 +1370,8 @@
     }
     var sorted = completions.slice().sort(function(a, b) { return (b.completedAt || b.date || '').localeCompare(a.completedAt || a.date || ''); });
     sorted.slice(0, 100).forEach(function(c) {
-      var tagLabel = (typeof TAG_LABELS !== 'undefined' && TAG_LABELS[c.tag]) ? TAG_LABELS[c.tag] : (c.tag || 'â€”');
-      var dateStr = c.date || (c.completedAt ? c.completedAt.slice(0, 10) : 'â€”');
+      var tagLabel = (typeof TAG_LABELS !== 'undefined' && TAG_LABELS[c.tag]) ? TAG_LABELS[c.tag] : (c.tag || '—');
+      var dateStr = c.date || (c.completedAt ? c.completedAt.slice(0, 10) : '—');
       html += '<tr><td>' + esc(dateStr) + '</td><td>' + esc(c.title || 'Untitled') + '</td><td><span class="ad-tag-chip">' + esc(tagLabel) + '</span></td><td style="font-size:0.7rem;color:var(--text-tertiary)">' + esc(c.completedAt ? c.completedAt.slice(11, 19) : '') + '</td></tr>';
     });
     html += '</tbody></table></div>';
@@ -1379,7 +1386,7 @@
     };
   }
 
-  /* â”€â”€â”€ ACCOUNTS TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── ACCOUNTS TAB ───────────────────────────────────── */
   function renderAccountsPanel() {
     var el = $('panelAccounts');
     if (!el) return;
@@ -1402,9 +1409,9 @@
         var isActive = u.id === activeId;
         var escId = esc(String(u.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
         html += '<tr><td style="color:var(--text-primary);font-weight:500">' + esc(u.name || 'Unknown') + '</td>';
-        html += '<td>' + esc(u.email || 'â€”') + '</td>';
+        html += '<td>' + esc(u.email || '—') + '</td>';
         html += '<td><span class="ad-tag-chip">' + (u.authUid ? 'Cloud' : (u.name === 'Guest' ? 'Guest' : 'Local')) + '</span></td>';
-        html += '<td>' + (isActive ? '<span class="ad-tag-chip" style="background:var(--accent);color:var(--text-inverse)">Yes</span>' : 'â€”') + '</td>';
+        html += '<td>' + (isActive ? '<span class="ad-tag-chip" style="background:var(--accent);color:var(--text-inverse)">Yes</span>' : '—') + '</td>';
         html += '<td class="ad-tcell-actions">';
         html += '<button class="admin-btn small" onclick="window._adViewAccount(\'' + escId + '\')">View</button>';
         if (!isActive) html += '<button class="admin-btn small" onclick="window._adSetActiveAccount(\'' + escId + '\')">Set Active</button>';
@@ -1427,7 +1434,7 @@
       if (!u) { showError('Account not found'); return; }
       var safe = {};
       Object.keys(u).forEach(function(k) {
-        if (k === 'googleId' || k === 'authUid') safe[k] = String(u[k]).slice(0, 8) + 'â€¦';
+        if (k === 'googleId' || k === 'authUid') safe[k] = String(u[k]).slice(0, 8) + '…';
         else safe[k] = u[k];
       });
       _openModal('Account: ' + esc(u.name || ''), '<textarea class="ad-raw-input" readonly style="min-height:200px;font-size:0.72rem">' + esc(JSON.stringify(safe, null, 2)) + '</textarea>',
@@ -1447,7 +1454,7 @@
     };
   }
 
-  /* â”€â”€â”€ PREMIUM TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── PREMIUM TAB ────────────────────────────────────── */
   function renderPremiumPanel() {
     var el = $('panelPremium');
     if (!el) return;
@@ -1487,8 +1494,8 @@
         try { var raw = rawLS().getItem(k); v = raw ? JSON.parse(raw) : null; } catch(e) {}
         html += '<tr><td class="ad-tcell-key">' + esc(k) + '</td>';
         html += '<td>' + (v && v.premium ? 'Yes' : 'No') + '</td>';
-        html += '<td>' + esc((v && v.plan) || 'â€”') + '</td>';
-        html += '<td>' + esc((v && v.until) ? String(v.until).slice(0, 10) : 'â€”') + '</td>';
+        html += '<td>' + esc((v && v.plan) || '—') + '</td>';
+        html += '<td>' + esc((v && v.until) ? String(v.until).slice(0, 10) : '—') + '</td>';
         html += '<td class="ad-tcell-actions"><button class="admin-btn small danger" onclick="window._adDeletePremiumCache(\'' + esc(k.replace(/\\/g, '\\\\').replace(/'/g, "\\'")) + '\')">Del</button></td></tr>';
       });
       html += '</tbody></table></div>';
@@ -1523,7 +1530,7 @@
     };
   }
 
-  /* â”€â”€â”€ AI TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── AI TAB ─────────────────────────────────────────── */
   function renderAIPanel() {
     var el = $('panelAI');
     if (!el) return;
@@ -1562,7 +1569,7 @@
       html += '<tr><td colspan="3" style="text-align:center;color:var(--text-tertiary);padding:16px">No chat history</td></tr>';
     }
     chatHistory.slice(-30).reverse().forEach(function(msg) {
-      html += '<tr><td style="font-weight:' + (msg.role === 'user' ? '600' : '400') + '">' + esc(msg.role || 'â€”') + '</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((msg.content || '').slice(0, 60)) + '</td><td style="font-size:0.7rem;color:var(--text-tertiary)">' + esc(msg.timestamp ? String(msg.timestamp).slice(11, 19) : '') + '</td></tr>';
+      html += '<tr><td style="font-weight:' + (msg.role === 'user' ? '600' : '400') + '">' + esc(msg.role || '—') + '</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc((msg.content || '').slice(0, 60)) + '</td><td style="font-size:0.7rem;color:var(--text-tertiary)">' + esc(msg.timestamp ? String(msg.timestamp).slice(11, 19) : '') + '</td></tr>';
     });
     html += '</tbody></table></div></div>';
 
@@ -1610,7 +1617,7 @@
     };
   }
 
-  /* â”€â”€â”€ SETTINGS EDITOR TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── SETTINGS EDITOR TAB ───────────────────────────── */
   function renderSettingsEditor() {
     var el = $('panelSettings');
     if (!el) return;
@@ -1661,7 +1668,7 @@
     html += '<div class="ad-dash-card full"><div class="ad-dash-label">Schedule Grid</div>';
     html += '<div class="ad-dash-row" style="flex-wrap:wrap;gap:10px;margin-top:8px">';
     html += '<div><label style="font-size:0.68rem;color:var(--text-tertiary)">Grid Start Hour</label><br><input class="ad-raw-input" id="adSetGridStart" type="number" min="0" max="20" value="' + (settings.gridStartHour != null ? settings.gridStartHour : 5) + '" style="width:60px"></div>';
-    html += '<div><label style="font-size:0.68rem;color:var(--text-tertiary)">Visible Hours (8â€“24)</label><br><input class="ad-raw-input" id="adSetGridVisible" type="number" min="8" max="24" value="' + (settings.gridVisibleHours != null ? settings.gridVisibleHours : 24) + '" style="width:60px"></div>';
+    html += '<div><label style="font-size:0.68rem;color:var(--text-tertiary)">Visible Hours (8–24)</label><br><input class="ad-raw-input" id="adSetGridVisible" type="number" min="8" max="24" value="' + (settings.gridVisibleHours != null ? settings.gridVisibleHours : 24) + '" style="width:60px"></div>';
     html += '</div></div>';
 
     html += '<div class="ad-dash-card full"><div class="ad-dash-label">AI Provider</div>';
@@ -1750,7 +1757,7 @@
     };
   }
 
-  /* â”€â”€â”€ SYSTEM TAB â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── SYSTEM TAB ─────────────────────────────────────── */
   function renderSystemPanel() {
     var el = $('panelSystem');
     if (!el) return;
@@ -1793,18 +1800,18 @@
     });
     html += '</div>';
 
-    html += '<div class="ad-dash-card"><div class="ad-dash-label">Screen</div><div class="ad-dash-value" style="font-size:0.85rem">' + screen.width + 'Ã—' + screen.height + '</div><div class="ad-dash-sub">' + (window.devicePixelRatio || 1) + 'x DPR</div></div>';
+    html += '<div class="ad-dash-card"><div class="ad-dash-label">Screen</div><div class="ad-dash-value" style="font-size:0.85rem">' + screen.width + '×' + screen.height + '</div><div class="ad-dash-sub">' + (window.devicePixelRatio || 1) + 'x DPR</div></div>';
 
     var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     var connType = conn ? conn.effectiveType : 'N/A';
     var connSpeed = conn && conn.downlink ? conn.downlink + ' Mbps' : '';
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Connection</div><div class="ad-dash-value" style="font-size:0.82rem">' + esc(connType) + '</div><div class="ad-dash-sub">' + esc(connSpeed) + '</div></div>';
     html += '<div class="ad-dash-card"><div class="ad-dash-label">Memory (est.)</div><div class="ad-dash-value" style="font-size:0.82rem">' + ((navigator.deviceMemory) ? navigator.deviceMemory + ' GB' : 'N/A') + '</div></div>';
-    html += '<div class="ad-dash-card"><div class="ad-dash-label">Viewport</div><div class="ad-dash-value" style="font-size:0.85rem">' + window.innerWidth + 'Ã—' + window.innerHeight + '</div></div>';
+    html += '<div class="ad-dash-card"><div class="ad-dash-label">Viewport</div><div class="ad-dash-value" style="font-size:0.85rem">' + window.innerWidth + '×' + window.innerHeight + '</div></div>';
 
     html += '<div class="ad-dash-card full"><div class="ad-dash-label">App Information</div>';
     html += '<div class="ad-dash-row" style="flex-direction:column;align-items:flex-start;gap:4px;margin-top:4px">';
-    html += '<span style="font-size:0.72rem">App: HavÃ«n Schedule</span>';
+    html += '<span style="font-size:0.72rem">App: Havën Schedule</span>';
     html += '<span style="font-size:0.72rem">Page: Admin Panel v3.0</span>';
     html += '<span style="font-size:0.72rem">Time: ' + new Date().toLocaleString() + '</span>';
     html += '<span style="font-size:0.72rem">Timezone: ' + esc(Intl.DateTimeFormat().resolvedOptions().timeZone) + ' (UTC' + (new Date().getTimezoneOffset() < 0 ? '+' : '') + (-new Date().getTimezoneOffset() / 60) + ')</span>';
@@ -1841,7 +1848,7 @@
     };
   }
 
-  /* â”€â”€â”€ Preset Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── Preset Management ──────────────────────────────── */
   window._adSaveCurrentPreset = function() {
     var name = prompt('Name this preset:');
     if (!name || !name.trim()) return;
@@ -1853,7 +1860,7 @@
     }
   };
 
-  /* â”€â”€â”€ Modal System â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── Modal System ───────────────────────────────────── */
   function _openModal(title, bodyHtml, footerHtml) {
     var existing = document.getElementById('adModalOverlay');
     if (existing) existing.remove();
@@ -1873,7 +1880,7 @@
     if (ov) { ov.classList.remove('show'); setTimeout(function() { ov.remove(); }, 200); }
   };
 
-  /* â”€â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+  /* ─── Init ───────────────────────────────────────────── */
   function init() {
     try {
       var activeId = null;

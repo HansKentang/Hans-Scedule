@@ -126,11 +126,11 @@ function _lxResolve(type, list, uid, map) {
 
 /* One row. `cfg` fixes the edit contract per widget — field name, drag
    attribute, placeholder — and `mk` is the style's leading marker. */
-function _lxRow(cfg, text, i, isEdit, esc, cls, mk, done, extra) {
-  return '<div class="w-item ' + (cls || '') + (done ? ' w-item-done' : '') + (cfg.rowExtra || '') + '" data-idx="' + i + '">'
+function _lxRow(cfg, text, i, isEdit, esc, cls, mk, done, extra, rowStyle) {
+  return '<div class="w-item ' + (cls || '') + (done ? ' w-item-done' : '') + (cfg.rowExtra || '') + '"' + (rowStyle ? ' style="' + rowStyle + '"' : '') + ' data-idx="' + i + '">'
     + (isEdit && cfg.drag ? '<span class="w-todo-drag-handle" draggable="true" data-' + cfg.drag + '-drag="' + i + '">\u283F</span>' : '')
     + (mk || '')
-    + '<span class="w-item-text' + (done ? ' w-todo-done' : '') + (isEdit ? ' hub-editable' : '') + '" contenteditable="' + isEdit + '" data-ph="' + cfg.ph + '" data-edit="' + cfg.field + '" data-idx="' + i + '">' + esc(text) + '</span>'
+    + '<span class="w-item-text' + (done ? ' w-todo-done' : '') + (isEdit ? ' hub-editable' : '') + '" title="' + esc(text) + '" contenteditable="' + isEdit + '" data-ph="' + cfg.ph + '" data-edit="' + cfg.field + '" data-idx="' + i + '">' + esc(text) + '</span>'
     + (extra || '')
     + (isEdit ? '<button class="hub-edit-item-btn del" data-del="' + cfg.field + '" data-idx="' + i + '">\u00D7</button>' : '')
     + '</div>';
@@ -138,6 +138,75 @@ function _lxRow(cfg, text, i, isEdit, esc, cls, mk, done, extra) {
 
 /* The completion ring the meter style uses — r=26 so it matches the to-do
    meter exactly and the two widgets read as the same design. */
+function _lxSan(v, max) { var s = String(v == null ? '' : v).trim().replace(/[^a-zA-Z0-9 ]/g, ''); return max ? s.slice(0, max) : s; }
+function _adhdUrgencyColor(frac) {
+  if (frac == null || !isFinite(frac)) return '#6366f1';
+  if (frac >= 0.5) return '#10b981';
+  if (frac >= 0.25) return '#eab308';
+  if (frac >= 0.1) return '#f97316';
+  return '#ef4444';
+}
+function _adhdTimerSweep(s) {
+  if (!s) return 0;
+  if (s.mode === 'countdown') {
+    if (s.target > 0 && s.elapsed >= s.target) return 360;
+    var f = s.target > 0 ? Math.max(0, Math.min(1, s.elapsed / s.target)) : 0;
+    return (1 - f) * 360;
+  }
+  return Math.max(0, Math.min(1, s.elapsed / 3600)) * 360;
+}
+function _adhdDiscSize(w, h) {
+  var bw = Math.max(80, w - 26);
+  var bh = Math.max(56, h - 58);
+  var stack = bh > bw * 1.05 && bw >= 220;
+  var d;
+  if (stack) d = Math.min(220, bw - 14, bh - 126);
+  else d = Math.min(200, bh - 2, bw * 0.42, bw - 132);
+  d = Math.max(48, d);
+  return { d: Math.round(d), stack: stack };
+}
+/* The ring is the pomodoro's clock face: it grows with the tile the way the
+   analog clock's SVG does, instead of staying pinned at 84px. Keep room for
+   the control column beside it (a pill + three icon buttons is ~111px). */
+function _pomoRingSize(w, h) {
+  var bw = Math.max(120, w - 58);
+  /* The header (~34px) + the bubble gutter (32px) + the body's own vertical
+     padding (16px) leave h-96 for the face — measure it on a 180px tile:
+     the scroller's clientHeight is 84. */
+  var bh = Math.max(48, h - 96);
+  /* A wide tile keeps the four controls on one row (164px); a narrow one
+     wraps them into two rows (112px), which is why the ring can still grow. */
+  var ctl = bw >= 300 ? 164 : 112;
+  var d = Math.min(bh, bw - ctl - 14, 180);
+  return Math.max(48, Math.round(d));
+}
+/* Dragging a resize handle only mutates inline width/height — it does not
+   call renderHubBento(). Repaint the ring in place so it follows the drag. */
+function _refreshPomoRingSize(bubble) {
+  if (!bubble || !bubble.querySelector) return;
+  var ring = bubble.querySelector('.pw-ring .pomo-ring');
+  if (!ring) return;
+  var w = bubble.offsetWidth, h = bubble.offsetHeight;
+  ring.style.setProperty('--pomo-ring-d', _pomoRingSize(w, h) + 'px');
+  var row = ring.parentElement;
+  if (row && row.classList.contains('pw-ring')) {
+    row.classList.toggle('is-tight', (w - 58) < 300);
+    row.classList.toggle('is-short', h < 170);
+  }
+}
+function _adhdSectorPath(cx, cy, r, startDeg, sweepDeg) {
+  var sweep = Math.max(0, Math.min(360, sweepDeg));
+  if (sweep >= 359.99) {
+    return 'M' + cx + ' ' + (cy - r) + ' A' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy + r) + ' A' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy - r) + ' Z';
+  }
+  if (sweep <= 0.01) return '';
+  var s = (startDeg - 90) * Math.PI / 180;
+  var e = (startDeg + sweep - 90) * Math.PI / 180;
+  var x1 = (cx + r * Math.cos(s)).toFixed(2), y1 = (cy + r * Math.sin(s)).toFixed(2);
+  var x2 = (cx + r * Math.cos(e)).toFixed(2), y2 = (cy + r * Math.sin(e)).toFixed(2);
+  var large = sweep > 180 ? 1 : 0;
+  return 'M' + cx + ' ' + cy + ' L' + x1 + ' ' + y1 + ' A' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2 + ' ' + y2 + ' Z';
+}
 function _lxRing(pct, label) {
   var r = 26, c = 2 * Math.PI * r;
   return '<svg viewBox="0 0 64 64">'
@@ -272,7 +341,7 @@ const TIMER_STYLES_KEY = 'haven-timer-styles';
 /* Six concepts chosen for a timer: a progress ring, big digits, a progress bar,
    an analog dial, a split layout, and one quiet line. Not a list vocabulary —
    "chips" and "board" mean nothing for a countdown. */
-const TIMER_STYLE_LIST = ['ring','digits','bar','dial','split','minimal'];
+const TIMER_STYLE_LIST = ['ring','digits','bar','dial','adhd','minimal'];
 const TIMER_LEGACY_STYLES = { 'default':'ring', 'digital':'digits', 'bar':'bar' };
 let _timerStyles = {};
 try { _timerStyles = JSON.parse(localStorage.getItem(TIMER_STYLES_KEY) || '{}'); } catch(e) {}
@@ -301,7 +370,7 @@ const SKIP_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
    'classic', which differed only by the presence of a ring or a bar — the
    style button looked half-dead. Their ids are mapped, not dropped, because
    a saved map in the wild still holds them. */
-const POMO_STYLE_LIST = ['ring','cycle','digits','split','bar','calm'];
+const POMO_STYLE_LIST = ['ring','cycle','digits','adhd','bar','calm'];
 const POMO_LEGACY_STYLES = { default: 'ring', minimal: 'digits', classic: 'bar' };
 let _pomoStyles = {};
 try { _pomoStyles = JSON.parse(localStorage.getItem(POMO_STYLES_KEY) || '{}'); } catch(e) {}
@@ -439,7 +508,7 @@ function _getImgStyle(uid) { return _imgStyles[uid] || 'default'; }
 function _setImgStyle(uid, style) { _imgStyles[uid] = style; try { localStorage.setItem(IMG_STYLES_KEY, JSON.stringify(_imgStyles)); } catch(e) {} }
 
 const HW_STYLES_KEY = 'haven-hw-styles';
-const HW_STYLE_LIST = ['list','split','meter','timeline','chips','board'];
+const HW_STYLE_LIST = ['list','split','board'];
 let _hwStyles = {};
 try { _hwStyles = JSON.parse(localStorage.getItem(HW_STYLES_KEY) || '{}'); } catch(e) {}
 function _getHwStyle(uid) { return _lxResolve('homework', HW_STYLE_LIST, uid, _hwStyles); }
@@ -553,20 +622,24 @@ function _getGhStyle(uid) { return _ghStyles[uid] || 'default'; }
 function _setGhStyle(uid, style) { _ghStyles[uid] = style; try { localStorage.setItem(GH_STYLES_KEY, JSON.stringify(_ghStyles)); } catch(e) {} }
 
 const WEEKPLAN_STYLES_KEY = 'haven-weekplan-styles';
-/* Four structures, not four spacings. 'default' vs 'minimal' differing by a
-   min-height is what made the notes style button look dead — each of these
-   answers a different question instead: whole week / whole matrix / today only
-   / only the days that actually have something. */
-const WEEKPLAN_STYLE_LIST = ['default','grid','today','list'];
+/* Six structures, not six spacings. Each answers a different question: whole
+   week as rows / whole matrix / today only / only planned days / one column per
+   day / how much of the week is done. */
+const WEEKPLAN_STYLE_LIST = ['rows','grid','today'];
+const WEEKPLAN_STYLE_LEGACY = { default:'rows' };
 let _weekplanStyles = {};
 try { _weekplanStyles = JSON.parse(localStorage.getItem(WEEKPLAN_STYLES_KEY) || '{}'); } catch(e) {}
-function _getWeekplanStyle(uid) { return _weekplanStyles[uid] || 'default'; }
+function _getWeekplanStyle(uid) {
+  var v = _weekplanStyles[uid];
+  if (WEEKPLAN_STYLE_LEGACY[v]) v = WEEKPLAN_STYLE_LEGACY[v];
+  return WEEKPLAN_STYLE_LIST.indexOf(v) !== -1 ? v : 'rows';
+}
 function _setWeekplanStyle(uid, style) { _weekplanStyles[uid] = style; _weekplanPickerDay = null; _weekplanPickerCell = null; try { localStorage.setItem(WEEKPLAN_STYLES_KEY, JSON.stringify(_weekplanStyles)); } catch(e) {} }
 
-/* Study — views over the same subject/chapter/subchapter tree. Editing is
-   always the tree: the other surfaces are read-only, so no drag handle,
-   contenteditable or delete control can land in a layout that cannot
-   honour it. A style change never writes widget data. */
+/* Study — six views over the same subject/chapter/subchapter tree. Editing is
+   always the tree: the other five are read-only surfaces so no drag handle,
+   contenteditable or delete control can ever land in a layout that cannot
+   honour it. No data is ever written by a style change. */
 const STUDY_STYLES_KEY = 'haven-study-widget-styles';
 const STUDY_STYLE_LIST = ['tree','columns','board'];
 let _studyStyles = {};
@@ -574,7 +647,7 @@ try { _studyStyles = JSON.parse(localStorage.getItem(STUDY_STYLES_KEY) || '{}');
 function _getStudyStyle(uid) { var v = _studyStyles[uid]; return STUDY_STYLE_LIST.indexOf(v) !== -1 ? v : 'tree'; }
 function _setStudyStyle(uid, style) { _studyStyles[uid] = style; try { localStorage.setItem(STUDY_STYLES_KEY, JSON.stringify(_studyStyles)); } catch(e) {} }
 
-/* Grades — views over the weighted averages. */
+/* Grades — six views over the weighted averages. */
 const GRADES_STYLES_KEY = 'haven-grades-styles';
 const GRADES_STYLE_LIST = ['bars','table','cards'];
 let _gradesStyles = {};
@@ -582,7 +655,7 @@ try { _gradesStyles = JSON.parse(localStorage.getItem(GRADES_STYLES_KEY) || '{}'
 function _getGradesStyle(uid) { var v = _gradesStyles[uid]; return GRADES_STYLE_LIST.indexOf(v) !== -1 ? v : 'bars'; }
 function _setGradesStyle(uid, style) { _gradesStyles[uid] = style; try { localStorage.setItem(GRADES_STYLES_KEY, JSON.stringify(_gradesStyles)); } catch(e) {} }
 
-/* Attendance — views over present / late / absent counts. */
+/* Attendance — six views over present / late / absent counts. */
 const ATTENDANCE_STYLES_KEY = 'haven-attendance-styles';
 const ATTENDANCE_STYLE_LIST = ['list','split','heat'];
 let _attendanceStyles = {};
@@ -590,7 +663,7 @@ try { _attendanceStyles = JSON.parse(localStorage.getItem(ATTENDANCE_STYLES_KEY)
 function _getAttendanceStyle(uid) { var v = _attendanceStyles[uid]; return ATTENDANCE_STYLE_LIST.indexOf(v) !== -1 ? v : 'list'; }
 function _setAttendanceStyle(uid, style) { _attendanceStyles[uid] = style; try { localStorage.setItem(ATTENDANCE_STYLES_KEY, JSON.stringify(_attendanceStyles)); } catch(e) {} }
 
-/* Flashcards — views over decks, due counts and review state. */
+/* Flashcards — six views over decks, due counts and review state. */
 const FLASHCARDS_STYLES_KEY = 'haven-flashcards-styles';
 const FLASHCARDS_STYLE_LIST = ['card','list','board'];
 let _flashcardsStyles = {};
@@ -602,7 +675,7 @@ function _setFlashcardsStyle(uid, style) { _flashcardsStyles[uid] = style; try {
    converted (it shipped with none). No LEGACY map is needed: there was never a
    saved map to break, so the only fallback is the default. */
 const EXAMS_STYLES_KEY = 'haven-exams-styles';
-const EXAMS_STYLE_LIST = ['countdown','list','timeline','syllabus','board','compact'];
+const EXAMS_STYLE_LIST = ['countdown','list','board'];
 let _examsStyles = {};
 try { _examsStyles = JSON.parse(localStorage.getItem(EXAMS_STYLES_KEY) || '{}'); } catch(e) {}
 function _getExamsStyle(uid) {
@@ -622,9 +695,9 @@ function _normalizeStudy(list) {
         if (it && typeof it === 'object') return { id: it.id || _studyUid('si'), text: it.text || it.name || '', done: !!it.done };
         return { id: _studyUid('si'), text: String(it || ''), done: false };
       }) : [];
-      return { id: chap.id || _studyUid('ch'), name: chap.name || 'Chapter', collapsed: !!chap.collapsed, items: items };
+      return { id: chap.id || _studyUid('ch'), name: chap.name || 'Chapter', collapsed: !!chap.collapsed, done: !!chap.done, items: items };
     }) : [];
-    return { id: subj.id || _studyUid('sj'), name: subj.name || 'Subject', color: subj.color || '', collapsed: !!subj.collapsed, chapters: chapters };
+    return { id: subj.id || _studyUid('sj'), name: subj.name || 'Subject', color: subj.color || '', collapsed: !!subj.collapsed, subChapters: subj.subChapters !== false, chapters: chapters };
   });
 }
 function _ensureStudy() {
@@ -636,12 +709,14 @@ function _ensureStudy() {
     if (!s.name) s.name = 'Subject';
     if (typeof s.collapsed !== 'boolean') s.collapsed = !!s.collapsed;
     if (typeof s.color !== 'string') s.color = s.color || '';
+    if (typeof s.subChapters !== 'boolean') s.subChapters = true;
     if (!Array.isArray(s.chapters)) s.chapters = [];
     s.chapters.forEach(function(c, j) {
       if (!c || typeof c !== 'object') s.chapters[j] = c = { name: String(c || '') };
       if (!c.id) c.id = _studyUid('ch');
       if (!c.name) c.name = 'Chapter';
       if (typeof c.collapsed !== 'boolean') c.collapsed = !!c.collapsed;
+      if (typeof c.done !== 'boolean') c.done = !!c.done;
       if (!Array.isArray(c.items)) c.items = [];
       c.items.forEach(function(it, k) {
         if (!it || typeof it !== 'object') c.items[k] = it = { text: String(it || '') };
@@ -679,7 +754,10 @@ function _studyCounts(items) {
 }
 function _studySubjectItems(sj) {
   var out = [];
-  (sj.chapters || []).forEach(function(c) { (c.items || []).forEach(function(it) { out.push(it); }); });
+  (sj.chapters || []).forEach(function(c) {
+    if (sj.subChapters === false) { out.push({ done: !!c.done }); }
+    else { (c.items || []).forEach(function(it) { out.push(it); }); }
+  });
   return out;
 }
 
@@ -699,6 +777,24 @@ function _studyColor(name) {
 function _studySubjectColor(sj) {
   if (!sj) return STUDY_SUBJECT_PALETTE[0];
   return sj.color || _studyColor(sj.name);
+}
+
+/* Shared list of study subjects, used as pickable options in every
+   Study-category widget (Homework, Exams, Grades, Attendance, ...). */
+function _studySubjectList() {
+  var subs = [];
+  try { subs = _ensureStudy(); } catch(e) { subs = (typeof hubContent !== 'undefined' && hubContent && hubContent.study) ? hubContent.study : []; }
+  if (!Array.isArray(subs)) subs = [];
+  return subs.map(function(sj) {
+    return { id: sj.id || sj.name, name: sj.name || 'Subject', color: _studySubjectColor(sj) };
+  });
+}
+function _studySubjectOptionsHtml(selected) {
+  var opts = '<option value="">No subject</option>';
+  _studySubjectList().forEach(function(s) {
+    opts += '<option value="' + _wpEscape(s.id) + '"' + (selected === s.id || selected === s.name ? ' selected' : '') + '>' + _wpEscape(s.name) + '</option>';
+  });
+  return opts;
 }
 function _moveStudyItem(dragId, leafId, zoneId, before) {
   _ensureStudy();
@@ -1168,7 +1264,7 @@ function _onSectionTouchEnd(e) {
 
 
 function initHubLayout() {
-  const container = document.querySelector('.hub-main') || document.querySelector('.hub-layout');
+  const container = document.querySelector('.hub-content') || document.querySelector('.hub-main') || document.querySelector('.hub-layout');
   if (!container) return;
   if (container._initHubLayoutWired) return;
   container._initHubLayoutWired = true;
@@ -2359,9 +2455,6 @@ function _notesCardsHtml(list, prefs, uid, interactive, modifier) {
     for (var j = 0; j < lines.length; j++) {
       var L = lines[j];
       if (L.kind === 'gap') continue;
-      /* "Show completed" off drops ticked lines entirely — they must not count
-         toward the preview cap either, or hiding them would show less content
-         instead of different content. */
       if (!prefs.done && L.kind === 'check' && L.checked) continue;
       rows += _notesLineHtml(L, uid, n.id, interactive);
     }
@@ -2515,7 +2608,7 @@ function _notesFit(grid) {
         foot.textContent = '+' + extra + ' more';
         foot.classList.remove('hidden');
         /* Those notes have no card in the DOM, so this line is the only thing
-           that knows they exist  keep it as the way in. */
+           that knows they exist — keep it as the way in. */
         if (bub.dataset.bubble) {
           foot.setAttribute('data-notes-all', bub.dataset.bubble);
           foot.setAttribute('role', 'button');
@@ -2665,6 +2758,100 @@ function _notesFitPass(scroll, units, mode, reserve) {
   return hidden;
 }
 
+function _openImageZoom(uid) {
+  var _ze = function(s) { return typeof escapeHtml === 'function' ? escapeHtml(s) : String(s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var item = (hubContent.bentoLayout || []).find(function(i) { return i.uid === uid; });
+  if (!item) return;
+  var url = getImage(item.imageId || 'hub-tulips');
+  if (!url) {
+    if (typeof showToast === 'function') showToast('Add an image to this widget first.', 'info', 3000);
+    return;
+  }
+  var isVid = (typeof isVideoUrl === 'function') && isVideoUrl(url);
+  var media = isVid
+    ? '<video src="' + _ze(url) + '" controls autoplay playsinline></video>'
+    : '<img src="' + _ze(url) + '" alt="">';
+  var overlay = document.createElement('div');
+  overlay.className = 'bento-image-zoom';
+  overlay.innerHTML = '<div class="bento-image-zoom-backdrop"></div>' +
+    '<div class="bento-image-zoom-stage">' + media +
+      '<button type="button" class="bento-image-zoom-close" aria-label="Close zoom">' +
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+      '</button>' +
+    '</div>';
+  var onKey = function(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } };
+  var close = function() {
+    overlay.classList.remove('is-open');
+    document.removeEventListener('keydown', onKey);
+    setTimeout(function() { overlay.remove(); }, 180);
+  };
+  overlay.querySelector('.bento-image-zoom-close').addEventListener('click', close);
+  overlay.querySelector('.bento-image-zoom-backdrop').addEventListener('click', close);
+  var _media = overlay.querySelector('img, video');
+  var _stageEl = overlay.querySelector('.bento-image-zoom-stage');
+  var _closeBtn = overlay.querySelector('.bento-image-zoom-close');
+  var _zscale = 1;
+  var _placeClose = function() {
+    if (!_media || !_closeBtn || !_stageEl) return;
+    var sw = _stageEl.offsetWidth, sh = _stageEl.offsetHeight;
+    var iw = _media.offsetWidth * _zscale, ih = _media.offsetHeight * _zscale;
+    var bw = _closeBtn.offsetWidth || 36, bh = _closeBtn.offsetHeight || 36;
+    _closeBtn.style.right = 'auto';
+    _closeBtn.style.left = Math.round(sw / 2 + iw / 2 - bw - 8) + 'px';
+    _closeBtn.style.top = Math.round(sh / 2 - ih / 2 + 8) + 'px';
+  };
+  overlay.addEventListener('wheel', function(ev) {
+    if (!ev.ctrlKey || !_media) return;
+    ev.preventDefault();
+    _zscale = Math.min(6, Math.max(1, _zscale + (ev.deltaY < 0 ? 0.15 : -0.15)));
+    _media.style.transform = 'scale(' + _zscale + ')';
+    _placeClose();
+  }, { passive: false });
+  if (_media) {
+    _media.addEventListener('load', _placeClose);
+    _media.addEventListener('loadedmetadata', _placeClose);
+  }
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(overlay);
+  requestAnimationFrame(function() { overlay.classList.add('is-open'); _placeClose(); });
+}
+
+function _havenUpdateScrollUI(sc) {
+  var bub = sc.parentElement;
+  if (!bub) return;
+  var head = bub.querySelector(':scope > .w-head');
+  bub.style.setProperty('--head-h', (head ? head.offsetHeight : 0) + 'px');
+  bub.style.setProperty('--pill-track-top', sc.offsetTop + 'px');
+  bub.style.setProperty('--pill-track-bottom', Math.max(0, bub.clientHeight - sc.offsetTop - sc.clientHeight) + 'px');
+  var max = sc.scrollHeight - sc.clientHeight;
+  var overflow = max > 2;
+  bub.classList.toggle('fade-top', overflow && sc.scrollTop > 4);
+  bub.classList.toggle('fade-bottom', overflow && sc.scrollTop < max - 4);
+  var pill = bub.querySelector(':scope > .bento-scroll-pill');
+  if (!pill) return;
+  if (!overflow) { pill.classList.remove('is-visible'); return; }
+  var track = sc.clientHeight;
+  var h = Math.max(28, Math.round(track * track / sc.scrollHeight));
+  pill.style.setProperty('--pill-h', h + 'px');
+  pill.style.setProperty('--pill-top', Math.round((track - h) * (sc.scrollTop / max)) + 'px');
+}
+
+function _havenBindScrollUI(grid) {
+  if (grid.getAttribute('data-scroll-ui')) return;
+  grid.setAttribute('data-scroll-ui', '1');
+  grid.addEventListener('scroll', function(e) {
+    var sc = e.target;
+    if (!sc || !sc.classList || !sc.classList.contains('bento-scroll')) return;
+    _havenUpdateScrollUI(sc);
+    var bub = sc.parentElement;
+    var pill = bub && bub.querySelector(':scope > .bento-scroll-pill');
+    if (!pill) return;
+    pill.classList.add('is-visible');
+    clearTimeout(pill._hideTimer);
+    pill._hideTimer = setTimeout(function() { pill.classList.remove('is-visible'); }, 900);
+  }, true);
+}
+
 function renderHubBento() {
   try { if (typeof _reloadAllWidgetStyles === 'function') _reloadAllWidgetStyles(); } catch(e) {}
   if (typeof state !== 'undefined' && !state.images && typeof loadImages === 'function') loadImages();
@@ -2720,6 +2907,22 @@ function renderHubBento() {
     if (el._leafletMap) { el._leafletMap.remove(); el._leafletMap = null; }
   });
 
+  /* A re-render replaces every node, so a freshly built .bento-scroll always
+     starts at 0 and the tile visibly jumps to the top on each tick. Remember
+     how far each widget body was scrolled, keyed by bubble uid plus the node's
+     position among that bubble's descendants — stable across a data-only
+     re-render, because ticking a box changes no structure. */
+  var _scrollMem = [];
+  try {
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-bubble]'), function(b) {
+      var _suid = b.getAttribute('data-bubble');
+      var _snodes = b.querySelectorAll('*');
+      for (var _si = 0; _si < _snodes.length; _si++) {
+        if (_snodes[_si].scrollTop > 0) _scrollMem.push({ uid: _suid, i: _si, top: _snodes[_si].scrollTop });
+      }
+    });
+  } catch (e) {}
+
   grid.innerHTML = '';
 
   function bubbleHtml(item) {
@@ -2728,64 +2931,11 @@ function renderHubBento() {
     const resizeHandle = isEdit
       ? `<div class="bento-resize-edge" data-resize-axis="e" data-resize-bubble="${uid}"></div><div class="bento-resize-edge" data-resize-axis="s" data-resize-bubble="${uid}"></div><div class="bento-resize-handle" data-resize-axis="se" data-resize-bubble="${uid}"></div>`
       : '';
-    const STYLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>';
-    const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-    const GRIP_SVG = '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
-    const COPY_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>';
-    const _styleBtn = function(attrs, currentName) {
-      var lbl = currentName ? 'Style: ' + currentName : 'Style';
-      return '<button class="bento-tool-btn bento-tool-style" ' + attrs + ' title="Change style (' + lbl + ')">' + STYLE_SVG + '<span class="btool-label">' + escapeHtml(lbl) + '</span></button>';
-    };
-    const editUI = isEdit
-      ? `<div class="bento-toolbar">
-           <button class="bento-tool-btn bento-tool-move" data-move-bubble="${uid}" title="Drag to move this widget">${GRIP_SVG}<span class="btool-label">Drag</span></button>
-           <button class="bento-tool-btn" data-duplicate-bubble="${uid}" title="Copy this widget">${COPY_SVG}<span class="btool-label">Copy</span></button>
-         </div>
-         <div class="bento-toolbar-remove">
-          <button class="bento-tool-btn bento-tool-delete bento-tool-icon-only" data-remove-bubble="${uid}" title="Remove this widget" aria-label="Remove this widget">${TRASH_SVG}</button></div>
-          ${ (type === 'clock' || type === 'weather' || type === 'sleep-score' || type === 'headlines' || type === 'calendar' || type === 'todos' || type === 'today' || type === 'habits' || type === 'mood' || type === 'water' || type === 'timer' || type === 'alarm' || type === 'pomodoro' || type === 'notes' || type === 'links' || type === 'quote' || type === 'countdown' || type === 'priorities' || type === 'progress' || type === 'goals' || type === 'images' || type === 'text' || type === 'homework' || type === 'upcoming' || type === 'streak' || type === 'budget' || type === 'airquality' || type === 'worldclock' || type === 'savings' || type === 'focuslog' || type === 'currency' || type === 'calculator' || type === 'breathing' || type === 'reading' || type === 'doodle' || type === 'github' || type === 'weekplan' || type === 'exams') ? `<div class="bento-toolbar-style">`
-          + (type === 'clock' ? _styleBtn('data-clock-style-toggle="' + uid + '"', _getClockStyle(uid)) : '')
-          + (type === 'weather' ? _styleBtn('data-weather-style-toggle="' + uid + '"', _getWeatherStyle(uid)) : '')
-          + (type === 'sleep-score' ? _styleBtn('data-sleep-style-toggle="' + uid + '"', _getSleepStyle(uid)) : '')
-                    + (type === 'headlines' ? '<select class="bento-tool-btn bento-tool-style bento-headlines-select" data-headlines-source="' + uid + '" title="News source">' + Object.keys(_HL_SOURCES).map(function(sk) { return '<option value="' + sk + '"' + (sk === _getHeadlineSource() ? ' selected' : '') + '>' + _HL_SOURCES[sk].name + '</option>'; }).join('') + '</select>' : '')
-          + (type === 'calendar' ? _styleBtn('data-cal-style-toggle="' + uid + '"', _getCalStyle(uid)) : '')
-          + (type === 'todos' ? _styleBtn('data-todos-style-toggle="' + uid + '"', _styleLabel('todos', _getTodosStyle(uid))) : '')
-          + (type === 'today' ? _styleBtn('data-today-style-toggle="' + uid + '"', _getTodayStyle(uid)) : '')
-          + (type === 'habits' ? _styleBtn('data-habits-style-toggle="' + uid + '"', _getHabitsStyle(uid)) : '')
-          + (type === 'timer' ? _styleBtn('data-timer-style-toggle="' + uid + '"', _getTimerStyle(uid)) : '')
-          + (type === 'alarm' ? _styleBtn('data-alarm-style-toggle="' + uid + '"', _getAlarmStyle(uid)) : '')
-          + (type === 'pomodoro' ? _styleBtn('data-pomo-style-toggle="' + uid + '"', _getPomoStyle(uid)) : '')
-          + (type === 'notes' ? _styleBtn('data-notes-style-toggle="' + uid + '"', _getNotesStyle(uid)) : '')
-          + (type === 'notes' ? '<button type="button" class="bento-tool-btn bento-tool-style" data-notes-opts="' + uid + '" title="Notes options — layout, text size, font, preview lines">' + NOTES_GEAR_SVG + '<span class="btool-label">Options</span></button>' : '')
-          + (type === 'links' ? _styleBtn('data-links-style-toggle="' + uid + '"', _getLinksStyle(uid)) : '')
-          + (type === 'quote' ? _styleBtn('data-quote-style-toggle="' + uid + '"', _getQuoteStyle(uid)) : '')
-          + (type === 'countdown' ? _styleBtn('data-cd-style-toggle="' + uid + '"', _getCdStyle(uid)) : '')
-          + (type === 'priorities' ? _styleBtn('data-pri-style-toggle="' + uid + '"', _getPriStyle(uid)) : '')
-          + (type === 'progress' ? _styleBtn('data-prog-style-toggle="' + uid + '"', _getProgStyle(uid)) : '')
-          + (type === 'goals' ? _styleBtn('data-goals-style-toggle="' + uid + '"', _getGoalsStyle(uid)) : '')
-          + (type === 'images' ? _styleBtn('data-img-style-toggle="' + uid + '"', _getImgStyle(uid)) : '')
-          + (type === 'text' ? '<select class="bento-tool-btn bento-tool-style bento-text-font-select" data-text-font-select="' + uid + '" title="Change font">' + TEXT_STYLE_LIST.map(function(f) { return '<option value="' + f + '"' + (f === _getTextStyle(uid) ? ' selected' : '') + '>' + f.charAt(0).toUpperCase() + f.slice(1) + '</option>'; }).join('') + '</select>' : '')
-          + (type === 'homework' ? _styleBtn('data-hw-style-toggle="' + uid + '"', _getHwStyle(uid)) : '')
-          + (type === 'upcoming' ? _styleBtn('data-upcoming-style-toggle="' + uid + '"', _getUpcomingStyle(uid)) : '')
-          + (type === 'streak' ? _styleBtn('data-streak-style-toggle="' + uid + '"', _getStreakStyle(uid)) : '')
-          + (type === 'budget' ? _styleBtn('data-budget-style-toggle="' + uid + '"', _getBudgetStyle(uid)) : '')
-          + (type === 'airquality' ? _styleBtn('data-aq-style-toggle="' + uid + '"', _getAqStyle(uid)) : '')
-          + (type === 'worldclock' ? _styleBtn('data-wc-style-toggle="' + uid + '"', _getWcStyle(uid)) : '')
-          + (type === 'savings' ? _styleBtn('data-savings-style-toggle="' + uid + '"', _getSavingsStyle(uid)) : '')
-          + (type === 'focuslog' ? _styleBtn('data-focus-style-toggle="' + uid + '"', _getFocusStyle(uid)) : '')
-                    + (type === 'currency' ? _styleBtn('data-currency-style-toggle="' + uid + '"', _getCurrencyStyle(uid)) : '')
-          + (type === 'calculator' ? _styleBtn('data-calc-style-toggle="' + uid + '"', _getCalcStyle(uid)) : '')
-          + (type === 'breathing' ? _styleBtn('data-breath-style-toggle="' + uid + '"', _getBreathStyle(uid)) : '')
-                    + (type === 'reading' ? _styleBtn('data-read-style-toggle="' + uid + '"', _getReadStyle(uid)) : '')
-          + (type === 'doodle' ? _styleBtn('data-doodle-style-toggle="' + uid + '"', _getDoodleStyle(uid)) : '')
-          + (type === 'github' ? _styleBtn('data-gh-style-toggle="' + uid + '"', _getGhStyle(uid)) : '')
-          + (type === 'weekplan' ? _styleBtn('data-weekplan-style-toggle="' + uid + '"', _getWeekplanStyle(uid)) : '')
-          + (type === 'exams' ? _styleBtn('data-exams-style-toggle="' + uid + '"', _getExamsStyle(uid)) : '')
-          + `</div>` : ''}${resizeHandle}`
-      : '';
+    const editUI = resizeHandle;
     const clampY = Math.max(0, Math.min(y, MAX_CANVAS_HEIGHT - h));
     const clampH = Math.min(h, MAX_CANVAS_HEIGHT - clampY);
     const dimStyle = `left:${x}px;top:${clampY}px;width:${w}px;height:${clampH}px;overflow:hidden`;
+    const effW = Math.min(w, Math.max(120, (grid.clientWidth || w) - 24));
 
     switch (type) {
       case 'goals': {
@@ -2822,7 +2972,7 @@ function renderHubBento() {
         const hasImg = !!imgUrl;
         const isVid = (typeof isVideoUrl === 'function') && isVideoUrl(imgUrl);
         var _imgStyle = _getImgStyle(uid);
-        var _imgRadius = '0px';
+        var _imgRadius = 'var(--skin-radius, var(--radius-lg))';
         var _imgOverlay = '';
         if (_imgStyle === 'rounded') { _imgRadius = '16px'; }
         if (_imgStyle === 'minimal') { _imgOverlay = '<div class="bento-img-overlay-minimal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>'; }
@@ -2833,9 +2983,9 @@ function renderHubBento() {
           ${editUI}
           <div class="bento-img-wrap" style="width:100%;height:100%;border-radius:${_imgRadius}" data-img-picker="${imgId}">
             ${_mediaHtml}
-            <div class="bento-img-placeholder" style="display:${hasImg ? 'none' : 'flex'}">
+            <div class="bento-img-placeholder" style="display:${hasImg ? 'none' : 'flex'};border-radius:${_imgRadius}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-              <span>Use visual to add image</span>
+              <span>Double-tap to add image</span>
             </div>
             ${_imgOverlay}
           </div>
@@ -3331,8 +3481,8 @@ function renderHubBento() {
             + '<button class="w-ico" data-timer-action="reset" data-timer-uid="' + uid + '" title="Reset" aria-label="Reset">' + RESET_SVG + '</button>'
             + '</div>';
         };
-        var _tWrap = function(cls, inner) {
-          return '<div class="timer-widget tw-' + cls + '" data-timer-uid="' + uid + '">' + inner + '</div>';
+        var _tWrap = function(cls, inner, style) {
+          return '<div class="timer-widget tw-' + cls + '" data-timer-uid="' + uid + '"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</div>';
         };
         var _timerBody = '';
 
@@ -3367,12 +3517,26 @@ function renderHubBento() {
             + '</svg><span class="tw-dial-time timer-display">' + tDisplay + '</span></div>'
             + '<div class="tw-dial-body"><span class="tw-digits-mode">' + _tModeLbl + '</span>' + _tCtl() + presetsHtml + '</div>');
 
-        } else if (_timerStyle === 'split') {
-          _timerBody = _tWrap('split',
-            '<div class="tw-split-left"><span class="tw-split-time timer-display">' + tDisplay + '</span>'
-            + '<span class="tw-split-mode">' + _tModeLbl + '</span></div>'
-            + '<div class="tw-split-right">' + _tCtl('w-act--stack') + '</div>'
-            + presetsHtml);
+        } else if (_timerStyle === 'adhd') {
+          /* ADHD disc: a Time-Timer pie that depletes clockwise, so the time
+             left is a shape instead of a number. The disc scales to the tile
+             and stacks over the controls when the bubble is tall. */
+          var _tDone = ts.mode === 'countdown' && ts.target > 0 && ts.elapsed >= ts.target;
+          var _tSweep = _adhdTimerSweep(ts);
+          var _tDisc = _adhdDiscSize(effW, clampH);
+          var _tCol = (ts.mode === 'countdown' && ts.target > 0)
+            ? _adhdUrgencyColor((ts.target - ts.elapsed) / ts.target)
+            : ((hubContent.bubbleColors && hubContent.bubbleColors[uid]) || '#6366f1');
+          var _tCap = ts.mode === 'countdown' ? 'left' : 'elapsed';
+          var _tGid = 'adhdg-' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '');
+          _timerBody = _tWrap('adhd' + (_tDisc.stack ? ' is-stack' : ''),
+            '<div class="adhd-disc tw-adhd-disc' + (_tDone ? ' is-done' : '') + (_tDisc.d < 78 ? ' is-tiny' : '') + '" style="--adhd-d:' + _tDisc.d + 'px">'
+            + '<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="' + _tGid + '" x1="0" y1="0" x2="0.85" y2="1">'
+            + '<stop offset="0%" stop-color="var(--adhd-c)" stop-opacity="1"/><stop offset="100%" stop-color="var(--adhd-c)" stop-opacity="0.58"/></linearGradient></defs>'
+            + '<circle class="adhd-ticks" cx="60" cy="60" r="57"/><circle class="adhd-track" cx="60" cy="60" r="50"/><path class="adhd-fill" fill="url(#' + _tGid + ')" d="' + _adhdSectorPath(60, 60, 50, 0, _tSweep) + '"/></svg>'
+            + '<div class="adhd-center"><span class="timer-display">' + tDisplay + '</span><span class="adhd-cap">' + _tCap + '</span></div></div>'
+            + '<div class="tw-adhd-body"><span class="tw-adhd-mode">' + _tModeLbl + '</span>' + _tCtl() + presetsHtml + '</div>',
+            '--adhd-c:' + _tCol);
 
         } else if (_timerStyle === 'minimal') {
           /* Quiet, but not crippled: presets stay, or a countdown could not be
@@ -3411,6 +3575,7 @@ function renderHubBento() {
         var pDots = '';
         for (var pdi = 0; pdi < 4; pdi++) pDots += '<span class="pomo-dot' + (pdi < pDone ? ' pomo-dot-on' : '') + '"></span>';
         var pOffset = 326.73 - (326.73 * pct / 100);
+        var _pRingD = _pomoRingSize(effW, clampH);
         var _pomoStyle = _getPomoStyle(uid);
         var _puid = uid;
         /* every style shares one control block: the interaction contract is
@@ -3421,10 +3586,11 @@ function renderHubBento() {
             + '<button class="w-play' + (pRunning ? ' is-running' : '') + '" data-pomo-action="toggle" data-pomo-uid="' + _puid + '" aria-label="' + (pRunning ? 'Pause' : 'Start') + '">' + (pRunning ? PAUSE_SVG : PLAY_SVG) + '<span>' + (pRunning ? 'Pause' : 'Start') + '</span></button>'
             + '<button class="w-ico" data-pomo-action="reset" data-pomo-uid="' + _puid + '" title="Reset this session" aria-label="Reset this session">' + RESET_SVG + '</button>'
             + '<button class="w-ico" data-pomo-action="skip" data-pomo-uid="' + _puid + '" title="Skip to the next phase" aria-label="Skip to the next phase">' + SKIP_SVG + '</button>'
+            + '<button class="w-ico fp-widget-popout" data-fp-popout="1" title="Pop out to an always-on-top timer" aria-label="Pop out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>'
             + '</div>';
         };
-        var _pomoWrap = function(cls, inner) {
-          return '<div class="pomo-widget ' + cls + '" data-pomo-uid="' + _puid + '">' + inner + '</div>';
+        var _pomoWrap = function(cls, inner, style) {
+          return '<div class="pomo-widget ' + cls + '" data-pomo-uid="' + _puid + '"' + (style ? ' style="' + style + '"' : '') + '>' + inner + '</div>';
         };
         var _pomoBody = '';
         if (_pomoStyle === 'cycle') {
@@ -3443,12 +3609,20 @@ function renderHubBento() {
             + '<span class="pw-digits-time pomo-time">' + pDisplay + '</span></div>'
             + '<div class="w-track"><div class="w-track-fill" style="width:' + pct + '%"></div></div>'
             + _pomoCtl());
-        } else if (_pomoStyle === 'split') {
-          _pomoBody = _pomoWrap('pw-split',
-            '<div class="pw-split-left"><span class="pw-split-time pomo-time">' + pDisplay + '</span>'
-            + '<span class="pw-split-phase pomo-phase">' + pPhase + '</span>'
-            + '<span class="pw-split-dots">' + pDots + '</span></div>'
-            + '<div class="pw-split-right">' + _pomoCtl('w-act--stack') + '</div>');
+        } else if (_pomoStyle === 'adhd') {
+          var _pRem = ps.total > 0 ? Math.max(0, Math.min(1, ps.remaining / ps.total)) : 0;
+          var _pDisc = _adhdDiscSize(effW, clampH);
+          var _pCol = _adhdUrgencyColor(ps.total > 0 ? ps.remaining / ps.total : null);
+          var _pGid = 'adhdg-' + String(uid).replace(/[^a-zA-Z0-9_-]/g, '');
+          _pomoBody = _pomoWrap('pw-adhd' + (_pDisc.stack ? ' is-stack' : ''),
+            '<div class="adhd-disc pomo-adhd pomo-adhd-' + ps.phase + (_pDisc.d < 78 ? ' is-tiny' : '') + '" style="--adhd-d:' + _pDisc.d + 'px">'
+            + '<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="' + _pGid + '" x1="0" y1="0" x2="0.85" y2="1">'
+            + '<stop offset="0%" stop-color="var(--adhd-c)" stop-opacity="1"/><stop offset="100%" stop-color="var(--adhd-c)" stop-opacity="0.58"/></linearGradient></defs>'
+            + '<circle class="adhd-ticks" cx="60" cy="60" r="57"/><circle class="adhd-track" cx="60" cy="60" r="50"/><path class="adhd-fill" fill="url(#' + _pGid + ')" d="' + _adhdSectorPath(60, 60, 50, 0, _pRem * 360) + '"/></svg>'
+            + '<div class="adhd-center"><span class="pomo-time">' + pDisplay + '</span><span class="adhd-cap">left</span></div></div>'
+            + '<div class="pw-adhd-body"><span class="pomo-phase">' + pPhase + '</span>'
+            + '<span class="pomo-dots">' + pDots + '</span>' + _pomoCtl() + '</div>',
+            '--adhd-c:' + _pCol);
         } else if (_pomoStyle === 'bar') {
           _pomoBody = _pomoWrap('pw-bar',
             '<div class="pw-bar-top"><span class="pw-bar-time pomo-time">' + pDisplay + '</span>'
@@ -3466,10 +3640,11 @@ function renderHubBento() {
              ~20px on padding, leaving ~106px of body height but 246px of width,
              so a circle has to be short. Beside the content it fits at 84px;
              stacked above it, it overflowed the tile by 17px. */
-          _pomoBody = _pomoWrap('pw-ring',
-            '<div class="pomo-ring pomo-ring-' + ps.phase + '"><svg viewBox="0 0 120 120"><circle class="pomo-ring-bg" cx="60" cy="60" r="52"/><circle class="pomo-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="' + pOffset + '"/></svg><span class="pomo-time">' + pDisplay + '</span></div>'
-            + '<div class="pw-ring-body"><span class="pomo-phase">' + pPhase + '</span>'
-            + '<span class="pomo-dots">' + pDots + '</span>' + _pomoCtl() + '</div>');
+          var _pTight = (effW - 58) < 300;
+          var _pHead = '<div class="pw-ring-head"><span class="pomo-phase">' + pPhase + '</span><span class="pomo-dots">' + pDots + '</span></div>';
+          _pomoBody = _pomoWrap('pw-ring' + (_pTight ? ' is-tight' : '') + (clampH < 170 ? ' is-short' : ''),
+            '<div class="pomo-ring pomo-ring-' + ps.phase + '" style="--pomo-ring-d:' + _pRingD + 'px"><svg viewBox="0 0 120 120"><circle class="pomo-ring-bg" cx="60" cy="60" r="52"/><circle class="pomo-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="' + pOffset + '"/></svg><span class="pomo-time">' + pDisplay + '</span></div>'
+            + '<div class="pw-ring-body">' + _pHead + _pomoCtl() + '</div>');
         }
         return `<div class="bento-bubble" data-bubble="${uid}" style="${dimStyle};background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">
           ${editUI}
@@ -4018,7 +4193,7 @@ function renderHubBento() {
         if (_calcStyle === 'history') {
           _calcHist = '<div class="w-calc-hist">' + ((_cs.hist || []).slice(0, 5).map(function(h) {
             return '<button class="w-calc-hist-item" data-calc-hist="' + uid + '" data-calc-hist-expr="' + e(h.expr) + '"><span class="w-calc-hist-expr">' + e(h.expr) + '</span><span class="w-calc-hist-res">= ' + e(h.result) + '</span></button>';
-          }).join('') || '<span class="w-calc-hist-empty">No history yet</span>') + '</div>';
+          }).join('') || '<span class="w-calc-hist-empty">No history yet</span>' + '</div>');
         }
         return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' +
           editUI +
@@ -4134,29 +4309,38 @@ function renderHubBento() {
         function _hwSubColor(subj) {
           if (!subj) return _colorPalette[0];
           if (_subjectColors[subj]) return _subjectColors[subj];
+          var _ss = _studySubjectList();
+          for (var _si = 0; _si < _ss.length; _si++) { if (_ss[_si].id === subj || _ss[_si].name === subj) return _ss[_si].color; }
           var hash = 0;
           for (var ci = 0; ci < subj.length; ci++) hash = subj.charCodeAt(ci) + ((hash << 5) - hash);
           return _colorPalette[Math.abs(hash) % _colorPalette.length];
         }
         function _hwDueClass(due) {
-          if (!due) return '';
-          if (due < _today) return ' w-hw-overdue';
-          if (due === _today) return ' w-hw-due-today';
-          return '';
+          if (!due) return ' w-hw-urg-alert';
+          if (due < _today) return ' w-hw-urg-red';
+          var _ms = (Date.parse(String(due) + 'T00:00:00') - Date.parse(String(_today) + 'T00:00:00')) / 86400000;
+          if (_ms <= 1) return ' w-hw-urg-red';
+          if (_ms <= 6) return ' w-hw-urg-yellow';
+          return ' w-hw-urg-green';
         }
-        function _hwPriorityDot(p) {
-          var cls = p === 'high' ? 'w-pri-high' : p === 'medium' ? 'w-pri-med' : 'w-pri-low';
-          return '<span class="w-hw-pri-dot ' + cls + '" title="' + (p || 'low') + ' priority"></span>';
+        function _hwUrgDot(due) {
+          return '<span class="w-hw-pri-dot' + _hwDueClass(due) + '" title="Urgency based on due date"></span>';
         }
         function _hwDueChip(due) {
           if (!due) return '';
           var parts = due.split('-');
-          var label = parseInt(parts[1]) + '/' + parseInt(parts[2]);
+          var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+          var m = parseInt(parts[1], 10) - 1;
+          var label = (months[m] || (m + 1)) + ' ' + parseInt(parts[2], 10);
           return '<span class="w-hw-due-chip' + _hwDueClass(due) + '">' + label + '</span>';
         }
         function _hwSubjectBadge(subj) {
           if (!subj) return '';
-          return '<span class="w-hw-subject" style="background:' + _hwSubColor(subj) + '20;color:' + _hwSubColor(subj) + '">' + e(subj) + '</span>';
+          var _sname = subj;
+          var _ss = _studySubjectList();
+          for (var _si = 0; _si < _ss.length; _si++) { if (_ss[_si].id === subj || _ss[_si].name === subj) { _sname = _ss[_si].name; break; } }
+          var c = _hwSubColor(subj);
+          return '<span class="w-hw-subject" style="background:' + c + ';color:#fff;font-weight:600;box-shadow:0 0 0 1px ' + c + '40,0 2px 6px ' + c + '30">' + e(_sname) + '</span>';
         }
         /* Homework joins the list family. Its rows must keep BOTH the family's
            data-edit/data-idx contract AND its own .w-hw-item wrapper — the grid
@@ -4170,10 +4354,16 @@ function renderHubBento() {
         var _hwRowAt = function(k, cls) {
           var h = _hwItems[k] || {};
           var mk = '<span class="w-todo-box' + (h.done ? ' w-todo-checked' : '') + '">' + (h.done ? _TD_CHECK_SVG : '') + '</span>';
-          var extra = '<span class="w-hw-meta">' + _hwSubjectBadge(h.subject) + _hwPriorityDot(h.priority)
+          var extra = '<span class="w-hw-meta">' + _hwSubjectBadge(h.subject) + _hwUrgDot(h.due)
             + '<span class="w-hw-due-chip' + _hwDueClass(h.due) + '" data-hw-due="' + k + '">'
-            + (h.due ? h.due.split('-').slice(1).join('/') : 'No due date') + '</span></span>';
-          return _lxRow(_hwCfg, h.text, k, isEdit, e, cls, mk, !!h.done, extra);
+            + (h.due ? h.due.split('-').slice(1).join('/') : 'No due date') + '</span>'
+             + '<select class="w-hw-subject-select' + (isEdit ? '' : ' w-hw-subject-hidden') + '" data-hw-subject-idx="' + k + '" title="Subject">' + _studySubjectOptionsHtml(h.subject) + '</select>'
+             + '</span>';
+          var _hwC = _hwSubColor(h.subject);
+     var _hwRowStyle = h.subject ? 'color:' + _hwC + ';background:' + _hwC + '35;' : '';
+     var _row = _lxRow(_hwCfg, h.text, k, isEdit, e, cls, mk, !!h.done, extra, _hwRowStyle);
+     if (h.subject) _row = _row.replace('<span class="w-item-text', '<span class="w-item-text" style="background:' + _hwC + '18;"');
+     return _row;
         };
         var _hwBody = '';
         if (_hwTotal) {
@@ -4201,6 +4391,15 @@ function renderHubBento() {
         var _stAll = [];
         _stSubs.forEach(function(sj) { _studySubjectItems(sj).forEach(function(it) { _stAll.push(it); }); });
         var _stCounts = _studyCounts(_stAll);
+        var _stStyle = _getStudyStyle(uid);
+        /* Editing always uses the tree, so every drag handle, contenteditable
+           and delete control keeps a layout that can honour it. The five other
+           styles are read-only projections of the same data. */
+        if (_stStyle !== 'tree' && !isEdit) {
+          return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' + editUI +
+            '<div class="w-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg><span>Study</span></div>' +
+            '<div class="w-st-alt">' + _studyStyleBody(_stStyle, _stSubs, _stCounts) + '</div></div>';
+        }
         function _stCheckSvg() {
           return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
         }
@@ -4215,7 +4414,16 @@ function renderHubBento() {
             var _sjChN = (sj.chapters || []).length;
             var _sjStats = _sjChN + ' chapter' + (_sjChN === 1 ? '' : 's') + ' · ' + _sjC.total + ' subchapter' + (_sjC.total === 1 ? '' : 's');
             var _chaps = (sj.chapters || []).map(function(ch) {
-              var _chC = _studyCounts(ch.items || []);
+              var _chC = (sj.subChapters === false) ? { done: ch.done ? 1 : 0, total: 1, pct: ch.done ? 100 : 0 } : _studyCounts(ch.items || []);
+              if (sj.subChapters === false) {
+                var _flatTask = '<div class="w-st-chap w-st-chap-flat" data-st-chap-task="' + sj.id + '|' + ch.id + '">'
+                  + '<span class="w-todo-box w-todo-box-sm' + (_chC.done ? ' w-todo-checked' : '') + '" data-st-chap-toggle="' + sj.id + '|' + ch.id + '">' + (_chC.done ? _stCheckSvg() : '') + '</span>'
+                  + '<span class="w-st-chap-name' + (isEdit ? ' hub-editable" contenteditable="' + isEdit + '" data-ph="Chapter name…" data-edit="study-chapter" data-sid="' + sj.id + '" data-cid="' + ch.id + '"' : '') + '">' + e(ch.name) + '</span>'
+                  + '<span class="w-st-count">' + _chC.done + '/' + _chC.total + '</span>'
+                  + (isEdit ? '<button class="hub-edit-item-btn del" data-st-chap-del="' + sj.id + '|' + ch.id + '">×</button>' : '')
+                  + '</div>';
+                return _flatTask;
+              }
               var _items = (ch.items || []).map(function(it) {
                 return '<div class="w-st-leaf' + (it.done ? ' w-st-done' : '') + '" data-st-leaf="' + sj.id + '|' + ch.id + '|' + it.id + '">' + (isEdit ? '<span class="w-st-drag" draggable="true" data-st-drag="' + sj.id + '|' + ch.id + '|' + it.id + '" title="Drag to reorder">⠿</span>' : '') + '<span class="w-todo-box w-todo-box-sm' + (it.done ? ' w-todo-checked' : '') + '" data-st-toggle-item="' + sj.id + '|' + ch.id + '|' + it.id + '">' + (it.done ? _stCheckSvg() : '') + '</span><span class="w-item-text' + (it.done ? ' w-todo-done' : '') + (isEdit ? ' hub-editable' : '') + '" contenteditable="' + isEdit + '" data-ph="Type subchapter…" data-edit="study-item" data-sid="' + sj.id + '" data-cid="' + ch.id + '" data-iid="' + it.id + '">' + e(it.text) + '</span>' + (isEdit ? '<button class="hub-edit-item-btn del" data-st-del-item="' + sj.id + '|' + ch.id + '|' + it.id + '">×</button>' : '') + '</div>';
               }).join('');
@@ -4223,7 +4431,7 @@ function renderHubBento() {
               return '<div class="w-st-chap" data-st-chap="' + sj.id + '|' + ch.id + '"><div class="w-st-chap-head" data-st-toggle-chap="' + sj.id + '|' + ch.id + '" data-st-chap-drop="' + sj.id + '|' + ch.id + '">' + (isEdit ? '<span class="w-st-drag" draggable="true" data-st-drag-chap="' + sj.id + '|' + ch.id + '" title="Drag chapter - drop on another subject to move it">⠿</span>' : '') + '<span class="w-st-caret' + (_chapOpen ? ' open' : '') + '">▸</span><span class="w-st-chap-name' + (isEdit ? ' hub-editable' : '') + '" contenteditable="' + isEdit + '" data-ph="Chapter name…" data-edit="study-chapter" data-sid="' + sj.id + '" data-cid="' + ch.id + '">' + e(ch.name) + '</span><span class="w-st-count">' + _chC.done + '/' + _chC.total + '</span>' + (isEdit ? '<button class="hub-edit-item-btn del" data-st-del-chapter="' + sj.id + '|' + ch.id + '">×</button>' : '') + '</div>' + (_chapOpen ? '<div class="w-st-leaves" data-st-drop-chap="' + sj.id + '|' + ch.id + '">' + _items + '<button class="w-st-add-inline" data-st-add-item="' + sj.id + '|' + ch.id + '">+ Subchapter</button></div>' : '') + '</div>';
             }).join('');
             var _subjOpen = !sj.collapsed;
-            return '<div class="w-st-subj" data-st-subj="' + sj.id + '"><div class="w-st-subj-head" data-st-toggle-subj="' + sj.id + '" data-st-subj-drop="' + sj.id + '">' + (isEdit ? '<span class="w-st-drag" draggable="true" data-st-drag-subj="' + sj.id + '" title="Drag subject to reorder">⠿</span>' : '') + '<span class="w-st-caret' + (_subjOpen ? ' open' : '') + '">▸</span><span class="w-st-dot" style="background:' + _sjColor + '" data-st-color="' + sj.id + '" title="Change color"></span><span class="w-st-subj-name' + (isEdit ? ' hub-editable' : '') + '" contenteditable="' + isEdit + '" data-ph="Subject name…" data-edit="study-subject" data-sid="' + sj.id + '">' + e(sj.name) + '</span><span class="w-st-subj-stats">' + _sjStats + '</span><span class="w-st-count">' + _sjC.done + '/' + _sjC.total + '</span>' + (isEdit ? '<button class="hub-edit-item-btn del" data-st-del-subject="' + sj.id + '">×</button>' : '') + '</div>' + (_subjOpen ? '<div class="w-st-subj-bar"><div class="w-st-subj-fill" style="width:' + _sjC.pct + '%;background:' + _sjColor + '"></div></div><div class="w-st-chaps">' + _chaps + '<button class="w-st-add-inline" data-st-add-chapter="' + sj.id + '">+ Chapter</button></div>' : '') + '</div>';
+            return '<div class="w-st-subj" data-st-subj="' + sj.id + '"><div class="w-st-subj-head" data-st-toggle-subj="' + sj.id + '" data-st-subj-drop="' + sj.id + '">' + (isEdit ? '<span class="w-st-drag" draggable="true" data-st-drag-subj="' + sj.id + '" title="Drag subject to reorder">⠿</span>' : '') + '<span class="w-st-caret' + (_subjOpen ? ' open' : '') + '">▸</span><span class="w-st-dot" style="background:' + _sjColor + '" data-st-color="' + sj.id + '" title="Change color"></span><span class="w-st-subj-name' + (isEdit ? ' hub-editable' : '') + '" contenteditable="' + isEdit + '" data-ph="Subject name…" data-edit="study-subject" data-sid="' + sj.id + '">' + e(sj.name) + '</span><span class="w-st-subj-stats">' + _sjStats + '</span><span class="w-st-count">' + _sjC.done + '/' + _sjC.total + '</span>' + (isEdit ? '<button class="w-st-subonly-btn' + (sj.subChapters === false ? ' w-st-subonly-off' : '') + '" data-st-subonly-toggle="' + sj.id + '" title="Subchapters on/off">' + (sj.subChapters === false ? 'Off' : 'On') + '</button>' + '<button class="hub-edit-item-btn del" data-st-del-subject="' + sj.id + '">×</button>' : '') + '</div>' + (_subjOpen ? '<div class="w-st-subj-bar"><div class="w-st-subj-fill" style="width:' + _sjC.pct + '%;background:' + _sjColor + '"></div></div><div class="w-st-chaps">' + _chaps + '<button class="w-st-add-inline" data-st-add-chapter="' + sj.id + '">+ Chapter</button></div>' : '') + '</div>';
           }).join('') + '<button class="w-add-btn" data-st-add-subject><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add subject</button>';
         }
         return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' + editUI + '<div class="w-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg><span>Study</span></div><div class="w-hw-progress"><div class="w-hw-prog-bar"><div class="w-hw-prog-fill" style="width:' + _stCounts.pct + '%"></div></div><span class="w-hw-prog-text">' + _stCounts.done + '/' + _stCounts.total + ' done (' + _stCounts.pct + '%)</span></div><div class="w-list w-st-list">' + _stBody + '</div></div>';
@@ -4411,6 +4619,57 @@ function renderHubBento() {
           }
           if (!_wkShown) _wkEmpty = _wkEmptyHtml('noplan');
           else _wkBody = '<div class="wk-body wk-list">' + _wkGroups + '</div>';
+        } else if (_wkStyle === 'columns') {
+          /* One column per day: the same chips and the same picker, stacked
+             vertically so a whole week can be read at a glance. */
+          var _wkCols = '';
+          for (var _wi2 = 0; _wi2 < WEEKPLAN_DAYS.length; _wi2++) {
+            var _wd2 = WEEKPLAN_DAYS[_wi2];
+            var _wItems2 = _wk.days[_wd2.id] || [];
+            var _wOpen2 = _weekplanPickerDay === _wd2.id;
+            var _wChips2 = '';
+            for (var _ij = 0; _ij < _wItems2.length; _ij++) {
+              if (!_wItems2[_ij] || !_wItems2[_ij].tag) continue;
+              _wChips2 += _wkChipHtml(_wd2.id, _wItems2[_ij].tag, _wItems2[_ij].done);
+            }
+            if (!_wChips2) _wChips2 = '<span class="wk-rest">—</span>';
+            _wkCols += '<div class="wk-col' + (_wd2.id === _wkToday ? ' is-today' : '') + '">' +
+              '<div class="wk-col-head"><span class="wk-col-day">' + _wd2.label + '</span>' +
+                '<b class="wk-col-num">' + _wkNums[_wd2.id] + '</b>' +
+                '<button type="button" class="wk-add wk-add-sm' + (_wOpen2 ? ' open' : '') + '" data-wk-pick="' + _wd2.id + '" title="' + (_wOpen2 ? 'Close' : 'Add a subject') + '">' + (_wOpen2 ? '\u00d7' : '+') + '</button></div>' +
+              '<div class="wk-col-list">' + _wChips2 + '</div>' +
+              (_wOpen2 ? _wkPickerHtml(_wd2.id) : '') +
+            '</div>';
+          }
+          _wkBody = '<div class="wk-body wk-cols">' + _wkCols + '</div>';
+        } else if (_wkStyle === 'ring') {
+          /* How much of the week is actually studied, plus a bar per day. */
+          var _wkMaxDay = 1;
+          for (var _wi3 = 0; _wi3 < WEEKPLAN_DAYS.length; _wi3++) {
+            _wkMaxDay = Math.max(_wkMaxDay, _weekplanCount(_wk.days[WEEKPLAN_DAYS[_wi3].id]));
+          }
+          var _wkDayBars = '';
+          for (var _wi4 = 0; _wi4 < WEEKPLAN_DAYS.length; _wi4++) {
+            var _wd4 = WEEKPLAN_DAYS[_wi4];
+            var _wn4 = _weekplanCount(_wk.days[_wd4.id]);
+            _wkDayBars += '<div class="sw-row' + (_wd4.id === _wkToday ? ' sw-row-today' : '') + '">' +
+              '<span class="sw-name" title="' + _wd4.label + '">' + _wd4.label + '</span>' +
+              _swBar((_wn4 / _wkMaxDay) * 100) +
+              '<span class="sw-val">' + _wn4 + '</span></div>';
+          }
+          var _wkTChipsRing = '';
+          var _wkTItemsR = _wk.days[_wkToday] || [];
+          for (var _tri = 0; _tri < _wkTItemsR.length; _tri++) {
+            if (!_wkTItemsR[_tri] || !_wkTItemsR[_tri].tag) continue;
+            _wkTChipsRing += _wkChipHtml(_wkToday, _wkTItemsR[_tri].tag, !!_wkTItemsR[_tri].done);
+          }
+          _wkBody = '<div class="wk-body wk-ring">' +
+            _swHeroRow(_swRing(_wkStats.pct), _wkStats.done + '/' + _wkStats.total,
+              'studied this week · ' + _weekplanWeekLabel()) +
+            '<div class="sw-rows">' + _wkDayBars + '</div>' +
+            (_wkTChipsRing ? '<div class="wk-ring-today"><span class="wk-ring-today-lbl">Today</span><div class="wk-chips">' + _wkTChipsRing + '</div></div>' : '') +
+            '<div class="wp-foot">subjects planned per day</div>' +
+          '</div>';
         } else {
           var _wkRows = '';
           for (var _di = 0; _di < WEEKPLAN_DAYS.length; _di++) {
@@ -4440,7 +4699,7 @@ function renderHubBento() {
            have their own summary line, and a bar above a single day reads as
            the whole week's progress when it is not. An empty state gets none —
            "0/0 done (0%)" above "Nothing planned yet" is noise. */
-        var _wkBar = (!_wkEmpty && (_wkStyle === 'grid' || _wkStyle === 'default'))
+        var _wkBar = (!_wkEmpty && (_wkStyle === 'grid' || _wkStyle === 'rows'))
           ? '<div class="w-hw-progress"><div class="w-hw-prog-bar"><div class="w-hw-prog-fill" style="width:' + _wkStats.pct + '%"></div></div><span class="w-hw-prog-text">' + _wkStats.done + '/' + _wkStats.total + ' done (' + _wkStats.pct + '%)</span></div>'
           : '';
         return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' + editUI +
@@ -4495,7 +4754,7 @@ function renderHubBento() {
         var _gr = _gradesData();
         return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' + editUI +
           '<div class="w-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.2 13.6L7 22l5-3 5 3-1.2-8.4"/></svg><span>Grades</span></div>' +
-          '<div class="wp-widget">' + _gradesRender(_gr, isEdit) + '</div>' +
+          '<div class="wp-widget">' + _gradesRender(_gr, isEdit, _getGradesStyle(uid)) + '</div>' +
           (isEdit ? _gradesEditor(_gr) : '') +
         '</div>';
       }
@@ -4503,7 +4762,7 @@ function renderHubBento() {
         var _at = _attendanceData();
         return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' + editUI +
           '<div class="w-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6v3H9z"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><polyline points="9 14 11 16 15 11"/></svg><span>Attendance</span></div>' +
-          '<div class="wp-widget">' + _attendanceRender(_at, isEdit) + '</div>' +
+          '<div class="wp-widget">' + _attendanceRender(_at, isEdit, _getAttendanceStyle(uid)) + '</div>' +
           (isEdit ? '<div class="wp-edit"><span class="wp-muted">Max absence</span><input type="number" min="0" max="50" class="wp-input wp-input-sm" data-att-allowed value="' + _at.allowedPct + '"><span class="wp-muted">%</span></div>' : '') +
         '</div>';
       }
@@ -4527,7 +4786,7 @@ function renderHubBento() {
         var _fc = _flashcardsData();
         return '<div class="bento-bubble" data-bubble="' + uid + '" style="' + dimStyle + ';background:var(--surface-container);padding:var(--gutter);border:1px solid var(--border-color)">' + editUI +
           '<div class="w-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Flashcards</span></div>' +
-          '<div class="wp-widget">' + _flashcardsRender(_fc) + '</div>' +
+          '<div class="wp-widget">' + _flashcardsRender(_fc, _getFlashcardsStyle(uid)) + '</div>' +
           (isEdit ? _flashcardsEditor() : '') +
         '</div>';
       }
@@ -4733,11 +4992,20 @@ function renderHubBento() {
         if (item.t === 'clock' || item.t === 'calendar') _bub.classList.add('bento-noscroll');
         var _scroll = document.createElement('div');
         _scroll.className = 'bento-scroll';
+        var _heads = [];
         Array.prototype.slice.call(_bub.children).forEach(function(_ch) {
+          if (_ch.classList.contains('w-head')) { _heads.push(_ch); return; }
           if (_ch.classList.contains('bento-toolbar') || _ch.classList.contains('bento-toolbar-remove') || _ch.classList.contains('bento-toolbar-style') || _ch.classList.contains('bento-resize-edge') || _ch.classList.contains('bento-resize-handle')) return;
           _scroll.appendChild(_ch);
         });
         _bub.appendChild(_scroll);
+        /* The header is a SIBLING of the scroller, never a child of it: a sticky
+           header still belongs to the scrolled content and creeps when the body
+           is short. Outside it, "static" is structural rather than cosmetic. */
+        _heads.forEach(function(_h) { _bub.insertBefore(_h, _scroll); });
+        var _pill = document.createElement('div');
+        _pill.className = 'bento-scroll-pill';
+        _bub.appendChild(_pill);
         grid.appendChild(_bub);
         /* must run AFTER the bubble is in the document — it decides "is this body
            actually blank?" from laid-out geometry, which is all zeroes off-document */
@@ -4747,6 +5015,31 @@ function renderHubBento() {
       console.warn('Bento bubble render error:', item.t, e);
     }
   });
+
+  /* Put every remembered scroll back. Done twice: synchronously for the cases
+     where layout is already resolvable, and again on the next frame because a
+     widget that sizes itself after paint would otherwise reset it to 0. */
+  if (_scrollMem.length) {
+    var _restoreScroll = function() {
+      _scrollMem.forEach(function(m) {
+        try {
+          var _rb = grid.querySelector('[data-bubble="' + m.uid + '"]');
+          if (!_rb) return;
+          var _rn = _rb.querySelectorAll('*')[m.i];
+          if (_rn && _rn.scrollTop !== m.top) _rn.scrollTop = m.top;
+        } catch (e) {}
+      });
+    };
+    _restoreScroll();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(_restoreScroll);
+  }
+
+  _havenBindScrollUI(grid);
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(function() {
+      grid.querySelectorAll('.bento-scroll').forEach(function(sc) { _havenUpdateScrollUI(sc); });
+    });
+  }
 
   if (_prevSpIframes.length) {
     grid.querySelectorAll('.spotify-widget iframe').forEach(function(iframe) {
@@ -5136,6 +5429,10 @@ function renderHubBento() {
    ['[data-doodle-style-toggle]','doodleStyleToggle',DOODLE_STYLE_LIST,_getDoodleStyle,_setDoodleStyle,'doodle'],
    ['[data-gh-style-toggle]','ghStyleToggle',GH_STYLE_LIST,_getGhStyle,_setGhStyle,'github'],
    ['[data-weekplan-style-toggle]','weekplanStyleToggle',WEEKPLAN_STYLE_LIST,_getWeekplanStyle,_setWeekplanStyle,'weekplan'],
+   ['[data-study-style-toggle]','studyStyleToggle',STUDY_STYLE_LIST,_getStudyStyle,_setStudyStyle,'study'],
+   ['[data-grades-style-toggle]','gradesStyleToggle',GRADES_STYLE_LIST,_getGradesStyle,_setGradesStyle,'grades'],
+   ['[data-att-style-toggle]','attStyleToggle',ATTENDANCE_STYLE_LIST,_getAttendanceStyle,_setAttendanceStyle,'attendance'],
+   ['[data-fc-style-toggle]','fcStyleToggle',FLASHCARDS_STYLE_LIST,_getFlashcardsStyle,_setFlashcardsStyle,'flashcards'],
    ['[data-exams-style-toggle]','examsStyleToggle',EXAMS_STYLE_LIST,_getExamsStyle,_setExamsStyle,'exams']
   ].forEach(function(cfg) {
     grid.querySelectorAll(cfg[0]).forEach(function(btn) {
@@ -5172,121 +5469,111 @@ function renderHubBento() {
 
     // Right-click paste support for contenteditable fields only
     grid.addEventListener('contextmenu', function(e) {
+      if (!hubEditMode) return;
       var editable = e.target.closest('[contenteditable]');
       if (editable) return; // allow default paste context menu on contenteditable
       e.preventDefault();
     });
 
-    // Selection click handler — click a bubble to select, click elsewhere to deselect
-    grid.addEventListener('click', function(e) {
-      if (e.target.closest('.bento-bubble[data-suppress-click]')) return;
-      if (!hubEditMode) return;
-      var bubble = e.target.closest('.bento-bubble');
-      if (!bubble) { grid.querySelectorAll('.bento-bubble.selected').forEach(function(b) { b.classList.remove('selected'); }); return; }
-      // Don't select when clicking interactive elements inside the bubble
-      if (e.target.closest('button, a, input, select, textarea, iframe, [contenteditable], [data-remove-bubble], [data-duplicate-bubble], [data-clock-style-toggle], [data-weather-style-toggle], [data-sleep-style-toggle], [data-expense-style-toggle], [data-cal-style-toggle], [data-todos-style-toggle], [data-habits-style-toggle], [data-timer-style-toggle], [data-pomo-style-toggle], [data-notes-style-toggle], [data-links-style-toggle], [data-quote-style-toggle], [data-cd-style-toggle], [data-pri-style-toggle], [data-prog-style-toggle], [data-goals-style-toggle], [data-img-style-toggle], [data-hw-style-toggle], [data-alarm-style-toggle], [data-today-style-toggle], [data-upcoming-style-toggle], [data-streak-style-toggle], [data-budget-style-toggle], [data-aq-style-toggle], [data-wc-style-toggle], [data-upcoming-days], [data-budget-input], [data-aq-refresh], [data-wc-del], [data-wc-add-select], [data-wc-add-btn], [data-text-font-select], [data-headlines-source], [data-habit-toggle], [data-timer-action], [data-timer-preset], [data-pomo-action], [data-ss-log], [data-cal-nav], [data-quote-shuffle], [data-expense-amt], [data-expense-cat], [data-expense-type], [data-expense-add], [data-cd-date], [data-cd-label], [data-hw-due], [data-accent-popup], [data-st-toggle-subj], [data-st-toggle-chap], [data-st-toggle-item], [data-st-add-subject], [data-st-add-chapter], [data-st-add-item], [data-st-del-subject], [data-st-del-chapter], [data-st-del-item], [data-st-color], [data-breath-style-toggle], [data-grat-style-toggle], [data-read-style-toggle], [data-doodle-style-toggle], [data-gh-style-toggle], [data-breath-toggle], [data-breath-reset], [data-breath-pattern], [data-doodle-color], [data-doodle-clear], [data-read-toggle], [data-gratitude], [data-gh-refresh], [data-gh-user], .w-doodle-canvas, .mv-canvas, .cpop, .bento-toolbar, .bento-toolbar-remove, .bento-toolbar-style, .bento-tool-btn, .bento-resize-handle, .bento-resize-edge, .w-add-btn, .hub-edit-item-btn, .w-st-add-inline')) return;
-      var wasSelected = bubble.classList.contains('selected');
-      grid.querySelectorAll('.bento-bubble.selected').forEach(function(b) { b.classList.remove('selected'); });
-      if (!wasSelected) bubble.classList.add('selected');
-    });
+      // Selection click handler — click a bubble to select, click elsewhere to deselect
+      grid.addEventListener('click', function(e) {
+        if (e.target.closest('.bento-bubble[data-suppress-click]')) return;
+        if (!hubEditMode) return;
+        var bubble = e.target.closest('.bento-bubble');
+        if (!bubble) { grid.querySelectorAll('.bento-bubble.selected').forEach(function(b) { b.classList.remove('selected'); }); return; }
+        // Don't select when clicking interactive elements inside the bubble
+        if (e.target.closest('button, a, input, select, textarea, iframe, [contenteditable], [data-remove-bubble], [data-duplicate-bubble], [data-clock-style-toggle], [data-weather-style-toggle], [data-sleep-style-toggle], [data-expense-style-toggle], [data-cal-style-toggle], [data-todos-style-toggle], [data-habits-style-toggle], [data-timer-style-toggle], [data-pomo-style-toggle], [data-notes-style-toggle], [data-links-style-toggle], [data-quote-style-toggle], [data-cd-style-toggle], [data-pri-style-toggle], [data-prog-style-toggle], [data-goals-style-toggle], [data-img-style-toggle], [data-hw-style-toggle], [data-alarm-style-toggle], [data-today-style-toggle], [data-upcoming-style-toggle], [data-streak-style-toggle], [data-budget-style-toggle], [data-aq-style-toggle], [data-wc-style-toggle], [data-upcoming-days], [data-budget-input], [data-aq-refresh], [data-wc-del], [data-wc-add-select], [data-wc-add-btn], [data-text-font-select], [data-headlines-source], [data-habit-toggle], [data-timer-action], [data-timer-preset], [data-pomo-action], [data-ss-log], [data-cal-nav], [data-quote-shuffle], [data-expense-amt], [data-expense-cat], [data-expense-type], [data-expense-add], [data-cd-date], [data-cd-label], [data-hw-due], [data-accent-popup], [data-st-toggle-subj], [data-st-toggle-chap], [data-st-toggle-item], [data-st-add-subject], [data-st-add-chapter], [data-st-add-item], [data-st-del-subject], [data-st-del-chapter], [data-st-del-item], [data-st-color], [data-breath-style-toggle], [data-grat-style-toggle], [data-read-style-toggle], [data-doodle-style-toggle], [data-gh-style-toggle], [data-breath-toggle], [data-breath-reset], [data-breath-pattern], [data-doodle-color], [data-doodle-clear], [data-read-toggle], [data-gratitude], [data-gh-refresh], [data-gh-user], .w-doodle-canvas, .mv-canvas, .cpop, .bento-toolbar, .bento-toolbar-remove, .bento-toolbar-style, .bento-tool-btn, .bento-resize-handle, .bento-resize-edge, .w-add-btn, .hub-edit-item-btn, .w-st-add-inline')) return;
+        var wasSelected = bubble.classList.contains('selected');
+        grid.querySelectorAll('.bento-bubble.selected').forEach(function(b) { b.classList.remove('selected'); });
+        if (!wasSelected) bubble.classList.add('selected');
+      });
 
-    // Bubble context menu (right-click)
-    grid.addEventListener('contextmenu', function(e) {
-    var editable = e.target.closest('[contenteditable]');
-    if (editable) return; // allow default paste menu
-    // Handles/buttons area -> snap preset menu handles this, skip bubble menu
-      if (e.target.closest('.bento-toolbar, .bento-toolbar-remove, .bento-toolbar-style, .bento-tool-btn')) return;
-    var bubble = e.target.closest('.bento-bubble');
-    if (!bubble) { e.preventDefault(); return; }
-    var uid = bubble.dataset.bubble;
-    /* Style is the one per-widget action that is worth having while merely
-       reading the canvas, so the menu opens for it outside edit mode too. */
-    var _styleItem = (hubContent.bentoLayout || []).find(function(i) { return i.uid === uid; });
-    var _styleHtml = (_styleItem && WIDGET_STYLES[_styleItem.t])
-      ? '<button data-action="style" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>Style</button>'
-      : '';
-    if (!hubEditMode && !_styleHtml) return;
-    e.preventDefault();
-    // Remove existing context menus
-    var old = grid.querySelector('.bento-context-menu');
-    if (old) old.remove();
-    var gridRect = grid.getBoundingClientRect();
-    var menu = document.createElement('div');
-    menu.className = 'bento-context-menu';
-    var mw = 170, mh = hubEditMode ? 200 : 44;
-    var ml = Math.min(Math.max(e.clientX - gridRect.left, 4), gridRect.width - mw - 4);
-    var mt = Math.min(Math.max(e.clientY - gridRect.top, 4), gridRect.height - mh - 4);
-    menu.style.left = ml + 'px';
-    menu.style.top = mt + 'px';
-    menu.innerHTML = _styleHtml + (hubEditMode ?
-      '<button data-action="duplicate" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Duplicate</button>' +
-      '<button data-action="remove" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Remove</button>' +
-      '<button data-action="reset-size" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/></svg>Reset Size</button>' +
-      '<button data-action="move-front" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="18 15 12 9 6 15"/></svg>Bring Forward</button>' +
-      '<button data-action="move-back" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><polyline points="6 9 12 15 18 9"/></svg>Send Backward</button>' : '');
-    grid.appendChild(menu);
-
-    // Close menu on click anywhere else
-    var closeMenu = function(ev) {
-      if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', closeMenu); }
-    };
-    setTimeout(function() { document.addEventListener('mousedown', closeMenu); }, 0);
-
-    // Handle menu actions
-    menu.querySelectorAll('button').forEach(function(btn) {
-      btn.addEventListener('click', function(ev) {
-        ev.stopPropagation();
-        var action = this.dataset.action;
-        var uid = this.dataset.uid;
-        menu.remove();
-        if (action === 'style') {
-          var stItem = (hubContent.bentoLayout || []).find(function(i) { return i.uid === uid; });
-          var stAnchor = grid.querySelector('[data-bubble="' + uid + '"]');
-          if (stItem && stAnchor) openStylePicker(uid, stItem.t, stAnchor);
-        } else if (action === 'duplicate') {
-          var dupBtn = grid.querySelector('[data-duplicate-bubble="' + uid + '"]');
-          if (dupBtn) dupBtn.click();
-        } else if (action === 'remove') {
-          var rmBtn = grid.querySelector('[data-remove-bubble="' + uid + '"]');
-          if (rmBtn) rmBtn.click();
-        } else if (action === 'reset-size') {
-          pushUndoState();
-          var layout = normalizeBentoLayout(hubContent.bentoLayout, hubContent);
-          var item = layout.find(function(i) { return i.uid === uid; });
-          if (item) {
-            item.w = snap(item.t === 'spotify' ? 300 : 280);
-  item.h = item.t === 'spotify' ? snap(400) : item.t === 'strava' || item.t === 'flightradar' ? snap(420) : item.t === 'images' ? snap(280 / 1.333) : snap(280);
-            item.x = snap(24);
-            item.y = snap(24);
-            resolveBubbleCollisions(layout);
-            hubContent.bentoLayout = layout;
-            saveHubContent();
-            renderHubBento();
-          }
-        } else if (action === 'move-front') {
-          var el = grid.querySelector('[data-bubble="' + uid + '"]');
-          if (el) {
-            var maxZ = 0;
-            grid.querySelectorAll('.bento-bubble').forEach(function(b) {
-              var z = parseInt(b.style.zIndex) || 0;
-              if (z > maxZ) maxZ = z;
-            });
-            el.style.zIndex = maxZ + 1;
-          }
-        } else if (action === 'move-back') {
-          var el = grid.querySelector('[data-bubble="' + uid + '"]');
-          if (el) {
-            var minZ = 0;
-            grid.querySelectorAll('.bento-bubble').forEach(function(b) {
-              var z = parseInt(b.style.zIndex) || 0;
-              if (z < minZ) minZ = z;
-            });
-            el.style.zIndex = minZ - 1;
-          }
+      // Homework subject picker (subjects come from the Study widget)
+      grid.addEventListener('change', function(e) {
+        var sel = e.target.closest('.w-hw-subject-select');
+        if (sel) {
+          var idx = parseInt(sel.dataset.hwSubjectIdx, 10);
+          if (isNaN(idx) || !hubContent.homework || !hubContent.homework[idx]) return;
+          var _selName = sel.value;
+          var _ss2 = _studySubjectList();
+          for (var _si2 = 0; _si2 < _ss2.length; _si2++) { if (_ss2[_si2].id === sel.value || _ss2[_si2].name === sel.value) { _selName = _ss2[_si2].name; break; } }
+          hubContent.homework[idx].subject = _selName;
+          saveHubContent();
+          renderHubBento();
+          return;
         }
       });
+
+      // Bubble context menu (right-click)
+      grid.addEventListener('contextmenu', function(e) {
+      var editable = e.target.closest('[contenteditable]');
+      if (editable) return; // allow default paste menu
+      // Handles/buttons area -> snap preset menu handles this, skip bubble menu
+        if (e.target.closest('.bento-toolbar, .bento-toolbar-remove, .bento-toolbar-style, .bento-tool-btn')) return;
+      var bubble = e.target.closest('.bento-bubble');
+      if (!bubble) { if (hubEditMode) e.preventDefault(); return; }
+      var uid = bubble.dataset.bubble;
+      var _zoomItem = (hubContent.bentoLayout || []).find(function(i) { return i.uid === uid; });
+      var _zoomHtml = (_zoomItem && _zoomItem.t === 'images')
+        ? '<button class="hub-menu-panel-item" data-action="zoom" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>Zoom</button>'
+        : '';
+      var _styleHtml = (_zoomItem && WIDGET_STYLES[_zoomItem.t])
+        ? '<button class="hub-menu-panel-item" data-action="style" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>Style</button>'
+        : '';
+      if (!hubEditMode && !_zoomHtml && !_styleHtml) return;
+      e.preventDefault();
+      // Remove existing context menus
+      var old = grid.querySelector('.bento-context-menu');
+      if (old) old.remove();
+      var gridRect = grid.getBoundingClientRect();
+      var menu = document.createElement('div');
+      menu.className = 'bento-context-menu';
+      var mw = 200, mh = hubEditMode ? (_zoomHtml ? 230 : 190) : 80;
+      var ml = Math.min(Math.max(e.clientX - gridRect.left, 4), gridRect.width - mw - 4);
+      var mt = Math.min(Math.max(e.clientY - gridRect.top, 4), gridRect.height - mh - 4);
+      menu.style.left = ml + 'px';
+      menu.style.top = mt + 'px';
+      menu.innerHTML =
+        '<div class="hub-menu-panel-label">Widget</div>' +
+        _zoomHtml +
+        (hubEditMode ? '<button class="hub-menu-panel-item" data-action="style" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>Style</button>' +
+        '<button class="hub-menu-panel-item" data-action="duplicate" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Duplicate</button>' +
+        '<button class="hub-menu-panel-item hub-menu-panel-item-danger" data-action="remove" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Remove</button>' : _styleHtml);
+      grid.appendChild(menu);
+
+      // Close menu on click anywhere else
+      var closeMenu = function(ev) {
+        if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', closeMenu); }
+      };
+      setTimeout(function() { document.addEventListener('mousedown', closeMenu); }, 0);
+
+      // Handle menu actions
+      menu.querySelectorAll('button').forEach(function(btn) {
+        btn.addEventListener('click', function(ev) {
+          ev.stopPropagation();
+          var action = this.dataset.action;
+          var uid = this.dataset.uid;
+          menu.remove();
+          if (action === 'duplicate') {
+            _duplicateBubbleByUid(uid);
+          } else if (action === 'style') {
+            var _item = hubContent.bentoLayout.find(function(i) { return i.uid === uid; });
+            var _type = _item && _item.t;
+            if (_type && WIDGET_STYLES[_type]) {
+              var _anchor = document.createElement('div');
+              _anchor.style.cssText = 'position:fixed;left:' + e.clientX + 'px;top:' + e.clientY + 'px;width:1px;height:1px;visibility:hidden;pointer-events:none;';
+              document.body.appendChild(_anchor);
+              openStylePicker(uid, _type, _anchor);
+              _anchor.remove();
+            }
+          } else if (action === 'zoom') {
+            _openImageZoom(uid);
+          } else if (action === 'remove') {
+            _removeBubbleByUid(uid);
+          }
+        });
+      });
     });
-  });
   }
 
   if (visible.length > 0) {
@@ -5316,7 +5603,13 @@ function renderHubBento() {
   document.querySelectorAll('img[data-image-id]').forEach(el => {
     if (el.dataset.imageId && el.dataset.imageId.indexOf('sidebar-') === 0) return;
     var _url = getImage(el.dataset.imageId);
-    if (_url) { el.src = _url; el.style.display = 'block'; }
+    if (_url) {
+      if (el.getAttribute('src') !== _url || el.style.display !== 'block') {
+        el.src = _url;
+        el.style.display = 'block';
+      }
+      if (typeof _revealImage === 'function') { try { _revealImage(el); } catch (e) {} }
+    }
   });
 
 
@@ -5537,6 +5830,11 @@ function renderHubBento() {
         _pomoClearTickIfIdle();
         _renderPomo(puid2);
         _savePomoStates();
+        return;
+      }
+      var fpPopoutBtn = e.target.closest('[data-fp-popout]');
+      if (fpPopoutBtn) {
+        if (typeof fpPopOut === 'function') fpPopOut();
         return;
       }
       var ssLogBtn = e.target.closest('[data-ss-log]');
@@ -6746,8 +7044,13 @@ function _readHubLook() {
 function _applyHubLook() {
   _readHubLook();
   var pal = _hubPaletteById(_hubPaletteId);
-  var liftAmt = (Math.abs(_hubBright) / 100) * 18;
-  var liftCol = _hubBright >= 0 ? '#ffffff' : '#000000';
+  var liftAmt = Math.abs(_hubBright);
+  var isLight = document.documentElement.classList.contains('light');
+  /* Bright end: dark theme tops out at a greyish black, light at full white.
+     Dim end: light theme tops out at whitish grey, dark at full black. */
+  var liftCol = _hubBright >= 0
+    ? (isLight ? '#ffffff' : '#2e2e2e')
+    : (isLight ? '#e0e0e0' : '#000000');
 
   var targets = [];
   var grid = document.querySelector('.bento-grid');
@@ -6858,7 +7161,7 @@ function showStylePanel() {
      action) but must not swallow scrolling — otherwise you cannot scroll the
      canvas to see widgets below the fold while the panel is open. */
   overlay.addEventListener('wheel', function(ev) {
-    var sc = document.querySelector('.hub-main') || document.scrollingElement;
+    var sc = document.querySelector('.hub-content') || document.querySelector('.hub-main') || document.scrollingElement;
     if (sc) sc.scrollTop += ev.deltaY;
     ev.preventDefault();
   }, { passive: false });
@@ -6870,7 +7173,7 @@ function showStylePanel() {
   overlay.addEventListener('touchmove', function(ev) {
     if (_touchY === null || !ev.touches.length) return;
     var y = ev.touches[0].clientY;
-    var sc = document.querySelector('.hub-main') || document.scrollingElement;
+    var sc = document.querySelector('.hub-content') || document.querySelector('.hub-main') || document.scrollingElement;
     if (sc) sc.scrollTop += (_touchY - y);
     _touchY = y;
     ev.preventDefault();
@@ -7009,6 +7312,37 @@ function _removeBubbleByUid(uid) {
   return true;
 }
 
+function _duplicateBubbleByUid(uid) {
+  var layout2 = normalizeBentoLayout(hubContent.bentoLayout, hubContent);
+  var src = layout2.find(function(it) { return it.uid === uid; });
+  if (!src) return false;
+  /* Duplicating adds a widget, so it must respect the same free-plan cap
+     as the Add button. */
+  if (!_hubCanAddWidget(1)) return false;
+  pushUndoState();
+  var copy = JSON.parse(JSON.stringify(src));
+  copy.uid = 'bubble-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+  copy.x = src.x + 24;
+  copy.y = src.y + 24;
+  try { if (typeof _copyWidgetStyle === 'function') _copyWidgetStyle(uid, copy.uid); } catch(e) {}
+  if (copy.imageId) {
+    var newId = copy.imageId;
+    while (layout2.find(function(it) { return it.imageId === newId; }) || (hubContent.images && hubContent.images[newId])) {
+      var parts = newId.split('-');
+      var num = parseInt(parts[parts.length - 1]) || 1;
+      parts[parts.length - 1] = String(num + 1);
+      newId = parts.join('-');
+    }
+    copy.imageId = newId;
+  }
+  layout2.push(copy);
+  resolveBubbleCollisions(layout2);
+  hubContent.bentoLayout = layout2;
+  saveHubContent();
+  renderHubBento();
+  return true;
+}
+
 let _holdPending = null;
 let _holdWired = false;
 const HOLD_MS = 450;
@@ -7083,7 +7417,7 @@ function setupBubbleHoldToDrag(grid) {
   grid.addEventListener('mousedown', function(e) {
     if (typeof hubEditMode !== 'undefined' && !hubEditMode) return;
     if (e.button !== 0 || _bubbleDragData || _holdPending) return;
-    if (e.target.closest('.bento-tool-move')) return;
+    if (e.target.closest('.w-head, .bento-img-wrap')) return;
     var bubble = e.target.closest('.bento-bubble');
     if (!bubble || _holdExcluded(e.target)) return;
     _holdPending = { bubble: bubble, x: e.clientX, y: e.clientY, kind: 'mouse', timer: null };
@@ -7099,7 +7433,7 @@ function setupBubbleHoldToDrag(grid) {
   grid.addEventListener('touchstart', function(e) {
     if (typeof hubEditMode !== 'undefined' && !hubEditMode) return;
     if (e.touches.length !== 1 || _bubbleDragData || _holdPending) return;
-    if (e.target.closest('.bento-tool-move')) return;
+    if (e.target.closest('.w-head, .bento-img-wrap')) return;
     var bubble = e.target.closest('.bento-bubble');
     if (!bubble || _holdExcluded(e.target)) return;
     var t = e.touches[0];
@@ -7163,10 +7497,13 @@ function setupBubbleDragDrop() {
     // Listeners are installed once on first entry to edit mode and stay on the
     // grid node, so every entry point must re-check the current mode.
     if (!hubEditMode) return;
-    // Drag can only be initiated from the 6-dots handle
+    // Drag can only be initiated from the widget header (.w-head) or an image bubble (.bento-img-wrap)
     if (isTouchEvent(e)) return;
-    var dragZone = e.target.closest('.bento-tool-move');
+    var dragZone = e.target.closest('.w-head, .bento-img-wrap');
     if (!dragZone) return;
+    // Interactive elements inside the header (buttons, links, inputs...) keep their behaviour;
+    // only the header's own empty space starts a drag.
+    if (e.target.closest('button, a, input, select, textarea, iframe, [contenteditable], .w-add-btn, .hub-edit-item-btn, .w-notes-new, .w-notes-browse, .w-shuffle-btn, .w-today-reset, .w-today-count, .wf-refresh, .w-notes-count, .w-notes-todo')) return;
     e.preventDefault();
     // Check if touch or mouse drag
     // Double-click on handle cancels any pending/active drag and un-holds the widget
@@ -7177,8 +7514,6 @@ function setupBubbleDragDrop() {
       return;
     }
     _handleLastClickTime = now;
-    // Don't start drag if clicking interactive elements inside the zone (but allow the move button itself)
-    if (!dragZone.contains(e.target.closest('button, a, input, select, textarea, iframe, [contenteditable], .w-add-btn, .hub-edit-item-btn'))) return;
     const bubble = dragZone.closest('.bento-bubble');
     if (!bubble) return;
     var gr = grid.getBoundingClientRect();
@@ -7239,10 +7574,9 @@ function setupBubbleDragDrop() {
   // Touch drag start on handle
   grid.addEventListener('touchstart', function(e) {
     if (!hubEditMode) return;
-    var dragZone = e.target.closest('.bento-tool-move');
+    var dragZone = e.target.closest('.w-head, .bento-img-wrap');
     if (!dragZone) return;
-    // Only block drag from other interactive elements, not the move button itself
-    if (!dragZone.contains(e.target.closest('button, a, input, select, textarea, iframe, [contenteditable], .w-add-btn, .hub-edit-item-btn'))) return;
+    if (e.target.closest('button, a, input, select, textarea, iframe, [contenteditable], .w-add-btn, .hub-edit-item-btn, .w-notes-new, .w-notes-browse, .w-shuffle-btn, .w-today-reset, .w-today-count, .wf-refresh, .w-notes-count, .w-notes-todo')) return;
     const bubble = dragZone.closest('.bento-bubble');
     if (!bubble) return;
     e.preventDefault();
@@ -7722,6 +8056,7 @@ function setupBubbleResize() {
     }
     var finalW = parseInt(bubble.style.width) || curW;
     var finalH = parseInt(bubble.style.height) || curH;
+    _refreshPomoRingSize(bubble);
     resizeTip.textContent = Math.round(finalW) + ' × ' + Math.round(finalH);
     resizeTip.style.left = (e.clientX + 12) + 'px';
     resizeTip.style.top = (e.clientY - 32) + 'px';
@@ -7777,6 +8112,7 @@ function setupBubbleResize() {
     updateUndoButtons();
     refreshProgressWidget();
     _fitTextWidgets();
+    _refreshPomoRingSize(bubble);
     resizeTip.style.display = 'none';
     _bubbleResizeData = null;
     bubble.classList.remove('held-drag');
@@ -8104,8 +8440,8 @@ function _gradesData() {
   var target = Math.max(0, Math.min(100, _wpNum(cfg.target, 85)));
   var rows = [], totalW = 0, totalS = 0;
 
-  _wpTagList().forEach(function(t) {
-    var arr = Array.isArray(subs[t.id]) ? subs[t.id] : [];
+  _studySubjectList().forEach(function(sj) {
+    var arr = Array.isArray(subs[sj.id]) ? subs[sj.id] : [];
     var w = 0, s = 0, n = 0;
     arr.forEach(function(g) {
       var v = parseFloat(g && g.v);
@@ -8115,7 +8451,7 @@ function _gradesData() {
     });
     var avg = w > 0 ? s / w : null;
     if (avg !== null) { totalW += w; totalS += s; }
-    rows.push({ id: t.id, label: t.label, avg: avg, n: n, w: w, sum: s });
+    rows.push({ id: sj.id, label: sj.name, color: sj.color, avg: avg, n: n, w: w, sum: s });
   });
 
   var overall = totalW > 0 ? totalS / totalW : null;
@@ -8141,48 +8477,15 @@ function _gradesData() {
   };
 }
 
-function _gradesRender(d, showAll) {
-  if (!d.rows.length) return _wpEmpty('No subjects yet. Add categories on the Schedule page first.');
-
-  var head = '<div class="wp-hero">' +
-    '<span class="wp-hero-val">' + (d.overall === null ? '—' : d.overall.toFixed(1)) + '</span>' +
-    '<span class="wp-hero-lbl">weighted average · target ' + d.target + '</span>' +
-    '</div>';
-
-  var visible = d.rows.filter(function(r) { return r.avg !== null || showAll; });
-  if (!visible.length) return head + _wpEmpty('No grades yet — add one in edit mode.');
-
-  var rows = visible.map(function(r) {
-    if (r.avg === null) {
-      return '<div class="wp-row wp-row-empty">' +
-        '<span class="wp-row-name">' + _wpEscape(r.label) + '</span>' +
-        '<span class="wp-row-val wp-muted">no grades</span></div>';
-    }
-    var tone = r.avg >= d.target ? 'ok' : (r.avg >= d.target - 5 ? 'warn' : 'bad');
-    var need = '';
-    if (r.need !== null) {
-      if (r.need > 100) need = '<span class="wp-need wp-tone-bad">needs ' + r.need.toFixed(0) + ' — out of reach</span>';
-      else if (r.need <= 0) need = '<span class="wp-need wp-tone-ok">target secured</span>';
-      else need = '<span class="wp-need">needs ' + r.need.toFixed(0) + ' next</span>';
-    }
-    return '<div class="wp-row">' +
-        '<span class="wp-row-name">' + _wpEscape(r.label) + '</span>' +
-        '<span class="wp-bar"><span class="wp-bar-fill wp-tone-' + tone + '" style="width:' +
-          Math.max(0, Math.min(100, r.avg)).toFixed(1) + '%"></span></span>' +
-        '<span class="wp-row-val">' + r.avg.toFixed(1) + '</span>' +
-      '</div>' +
-      '<div class="wp-sub">' + need +
-        '<span class="wp-muted">' + r.n + ' grade' + (r.n === 1 ? '' : 's') + '</span></div>';
-  }).join('');
-
-  return head + '<div class="wp-rows">' + rows + '</div>';
+function _gradesRender(d, showAll, style) {
+  return _gradesStyleBody(d, showAll, style || 'bars');
 }
 
 function _gradesEditor(d) {
-  var tags = _wpTagList();
-  if (!tags.length) return '';
+  var tags = _studySubjectList();
+  if (!tags.length) return '<div class="wp-edit"><span class="wp-muted">Add a subject in the Study widget first — grades follow your study subjects.</span></div>';
   var opts = tags.map(function(t) {
-    return '<option value="' + _wpEscape(t.id) + '">' + _wpEscape(t.label) + '</option>';
+    return '<option value="' + _wpEscape(t.id) + '">' + _wpEscape(t.name) + '</option>';
   }).join('');
   return '<div class="wp-edit">' +
       '<select class="wp-input" data-gr-subject>' + opts + '</select>' +
@@ -8206,8 +8509,8 @@ function _attendanceData() {
   var rows = [];
   var tp = 0, tl = 0, ta = 0;
 
-  _wpTagList().forEach(function(t) {
-    var s = subs[t.id] || {};
+  _studySubjectList().forEach(function(sj) {
+    var s = subs[sj.id] || {};
     var p = Math.max(0, parseInt(s.p, 10) || 0);
     var l = Math.max(0, parseInt(s.l, 10) || 0);
     var a = Math.max(0, parseInt(s.a, 10) || 0);
@@ -8216,7 +8519,7 @@ function _attendanceData() {
     var allowed = Math.floor(total * allowedPct / 100);
     var left = total > 0 ? Math.max(0, allowed - a) : null;
     tp += p; tl += l; ta += a;
-    rows.push({ id: t.id, label: t.label, p: p, l: l, a: a, total: total, pct: pct, left: left });
+    rows.push({ id: sj.id, label: sj.name, color: sj.color, p: p, l: l, a: a, total: total, pct: pct, left: left });
   });
 
   var tTotal = tp + tl + ta;
@@ -8237,45 +8540,8 @@ function _attendanceData() {
   };
 }
 
-function _attendanceRender(d, showAll) {
-  if (!d.rows.length) return _wpEmpty('No subjects yet. Add categories on the Schedule page first.');
-
-  var head = '<div class="wp-hero">' +
-    '<span class="wp-hero-val">' + (d.overall === null ? '—' : d.overall.toFixed(0) + '%') + '</span>' +
-    '<span class="wp-hero-lbl">attended · ' + d.absent + ' absence' + (d.absent === 1 ? '' : 's') + ' logged</span>' +
-    '</div>';
-
-  var visible = d.rows.filter(function(r) { return r.total > 0 || showAll; });
-  if (!visible.length) return head + _wpEmpty('No classes logged yet — mark one below.');
-
-  var rows = visible.map(function(r) {
-    var danger = r.pct !== null && r.pct < (100 - d.allowedPct);
-    var tone = r.pct === null ? '' : (danger ? 'bad' : (r.pct < (100 - d.allowedPct / 2) ? 'warn' : 'ok'));
-    var meta = '';
-    if (r.pct === null) {
-      meta = '<span class="wp-muted">not started</span>';
-    } else if (r.left === 0) {
-      meta = '<span class="wp-need wp-tone-bad">no absences left</span>';
-    } else {
-      meta = '<span class="wp-need">can miss ' + r.left + ' more</span>';
-    }
-    return '<div class="wp-row">' +
-        '<span class="wp-row-name">' + _wpEscape(r.label) + '</span>' +
-        '<span class="wp-bar"><span class="wp-bar-fill wp-tone-' + (tone || 'ok') + '" style="width:' +
-          (r.pct === null ? 0 : Math.max(0, Math.min(100, r.pct)).toFixed(1)) + '%"></span></span>' +
-        '<span class="wp-row-val">' + (r.pct === null ? '—' : r.pct.toFixed(0) + '%') + '</span>' +
-      '</div>' +
-      '<div class="wp-sub">' + meta +
-        '<span class="wp-muted">' + r.p + ' present · ' + r.l + ' late · ' + r.a + ' absent</span></div>' +
-      '<div class="wp-att-btns">' +
-        '<button class="wp-chip wp-chip-ok" data-att-mark="p" data-att-subject="' + _wpEscape(r.id) + '">Present</button>' +
-        '<button class="wp-chip wp-chip-warn" data-att-mark="l" data-att-subject="' + _wpEscape(r.id) + '">Late</button>' +
-        '<button class="wp-chip wp-chip-bad" data-att-mark="a" data-att-subject="' + _wpEscape(r.id) + '">Absent</button>' +
-        '<button class="wp-chip wp-chip-ghost" data-att-mark="u" data-att-subject="' + _wpEscape(r.id) + '" title="Undo last">&#x21A9;</button>' +
-      '</div>';
-  }).join('');
-
-  return head + '<div class="wp-rows">' + rows + '</div>';
+function _attendanceRender(d, showAll, style) {
+  return _attendanceStyleBody(d, showAll, style || 'list');
 }
 
 /* ═══════════════════════ WEAK-SUBJECT DETECTOR ═══════════════════════ */
@@ -8298,7 +8564,7 @@ function _examsData() {
     items.push({
       id: x.id || x.date, title: x.title || 'Exam', date: x.date,
       days: days, topics: topics, doneN: doneN, total: topics.length,
-      label: _wpTagLabel(x.tag || '')
+      label: (function(t){var ss=_studySubjectList();for(var i=0;i<ss.length;i++)if(ss[i].id===t||ss[i].name===t)return ss[i].name;return t?t:'';})(x.tag || '')
     });
   });
 
@@ -8334,6 +8600,7 @@ function _examsRender(d, style) {
     return '<div class="wp-rows">' + d.items.slice(0, 6).map(function(x) {
       return '<div class="wp-exam"><div class="wp-row">'
         + '<span class="wp-row-name">' + _wpEscape(x.title) + '</span>'
+        + (x.label ? '<span class="w-hw-subject" style="background:' + (function(t){var ss=_studySubjectList();for(var i=0;i<ss.length;i++)if(ss[i].id===t||ss[i].name===t)return ss[i].color;return 'var(--accent)';})(x.tag||'') + ';color:#fff;font-weight:600">' + _wpEscape(x.label) + '</span>' : '')
         + _exBar(x)
         + '<span class="wp-row-val wp-tone-' + _exTone(x.days) + '">' + x.days + 'd</span>'
         + '</div><div class="wp-sub"><span class="wp-muted">' + _wpEscape(x.date) + ' · ' + _wpEscape(_exReady(x)) + '</span></div></div>';
@@ -8391,6 +8658,7 @@ function _examsRender(d, style) {
 function _examsEditor() {
   return '<div class="wp-edit">' +
       '<input class="wp-input" data-ex-title placeholder="Exam name">' +
+      '<select class="wp-input wp-input-sm" data-ex-subject title="Subject">' + _studySubjectOptionsHtml('') + '</select>' +
       '<input type="date" class="wp-input wp-input-sm" data-ex-date>' +
       '<button class="wp-btn" data-ex-add="1">Add</button>' +
     '</div>' +
@@ -8521,48 +8789,8 @@ function _flashcardsData() {
   };
 }
 
-function _flashcardsRender(d) {
-  if (!d.decks.length) return _wpEmpty('No decks yet. Add a card in edit mode.');
-
-  if (!d.current) {
-    var lines = d.decks.map(function(dk) {
-      return '<div class="wp-row">' +
-          '<span class="wp-row-name">' + _wpEscape(dk.label) + '</span>' +
-          '<span class="wp-row-val wp-muted">' + dk.total + ' card' + (dk.total === 1 ? '' : 's') + '</span>' +
-        '</div>';
-    }).join('');
-    return '<div class="wp-hero">' +
-        '<span class="wp-hero-val wp-tone-ok">0</span>' +
-        '<span class="wp-hero-lbl">due now · ' + d.reviewed + ' reviewed today</span>' +
-      '</div>' +
-      '<div class="wp-rows">' + lines + '</div>' +
-      '<div class="wp-foot">All caught up. Come back tomorrow.</div>';
-  }
-
-  var card = d.current;
-  var box = Math.max(1, Math.min(5, parseInt(card.box, 10) || 1));
-
-  var head = '<div class="wp-hero">' +
-    '<span class="wp-hero-val">' + d.totalDue + '</span>' +
-    '<span class="wp-hero-lbl">due · ' + _wpEscape(d.active.label) + ' · box ' + box + '/5</span>' +
-    '</div>';
-
-  var face = '<div class="wp-fc-face">' + _wpEscape(card.front) + '</div>';
-  if (d.showBack) {
-    face += '<div class="wp-fc-back">' + _wpEscape(card.back || '') + '</div>';
-  }
-
-  var controls = d.showBack
-    ? '<div class="wp-fc-btns">' +
-        '<button class="wp-chip wp-chip-bad" data-fc-again="1">Again</button>' +
-        '<button class="wp-chip wp-chip-ok" data-fc-good="1">Good</button>' +
-      '</div>'
-    : '<div class="wp-fc-btns">' +
-        '<button class="wp-chip wp-chip-ghost" data-fc-show="1">Show answer</button>' +
-      '</div>';
-
-  return head + face + controls +
-    '<div class="wp-foot">' + d.reviewed + ' reviewed today · ' + d.decks.length + ' deck' + (d.decks.length === 1 ? '' : 's') + '</div>';
+function _flashcardsRender(d, style) {
+  return _flashcardsStyleBody(d, style || 'card');
 }
 
 function _flashcardsEditor() {
@@ -8577,6 +8805,433 @@ function _flashcardsEditor() {
       '<button class="wp-btn" data-fc-add="1">Add card</button>' +
     '</div>' +
     '<div class="wp-edit"><button class="wp-btn" data-fc-reset="1">Reset review state</button></div>';
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   STUDY WIDGET STYLES — shared primitives
+   Every Study-category style renders from the SAME data objects the
+   default view uses. A style is a read-only projection: it never writes,
+   moves or deletes a subject, chapter, grade, mark or card.
+   ══════════════════════════════════════════════════════════════════ */
+
+function _swRing(pct, label) {
+  var p = Math.max(0, Math.min(100, _wpNum(pct, 0)));
+  return '<div class="sw-ring" style="--p:' + p.toFixed(1) + '"><span class="sw-ring-txt">' +
+    (label != null ? label : Math.round(p) + '%') + '</span></div>';
+}
+
+function _swBar(pct, tone) {
+  var p = Math.max(0, Math.min(100, _wpNum(pct, 0)));
+  return '<span class="sw-bar"><span class="sw-bar-fill' + (tone ? ' sw-tone-' + tone : '') +
+    '" style="width:' + p.toFixed(1) + '%"></span></span>';
+}
+
+function _swTone(pct, target) {
+  if (pct === null || pct === undefined) return 'ghost';
+  if (pct >= target) return 'ok';
+  return pct >= target - 10 ? 'warn' : 'bad';
+}
+
+function _swHeroRow(ringHtml, big, small) {
+  return '<div class="sw-hero-row">' + ringHtml +
+    '<div class="sw-hero-txt"><b>' + big + '</b><span>' + small + '</span></div></div>';
+}
+
+/* ─── Study: tree · compact · ring · columns · focus · board ─────── */
+
+function _studyStyleBody(style, subs, counts) {
+  var esc = _wpEscape;
+  if (!subs.length) return _wpEmpty('No subjects yet. Add your first subject in edit mode.');
+
+  var allItems = [];
+  subs.forEach(function(sj) {
+    (sj.chapters || []).forEach(function(ch) {
+      (ch.items || []).forEach(function(it) {
+        allItems.push({ sj: sj, ch: ch, it: it, col: _studySubjectColor(sj) });
+      });
+    });
+  });
+
+  var subStats = subs.map(function(sj) {
+    var c = _studyCounts(_studySubjectItems(sj));
+    return { sj: sj, c: c, col: _studySubjectColor(sj), chapters: (sj.chapters || []).length };
+  });
+
+  if (style === 'compact') {
+    if (!allItems.length) return _wpEmpty('No subchapters yet. Add some in edit mode.');
+    return '<div class="sw-rows">' + allItems.map(function(x) {
+      return '<div class="sw-row' + (x.it.done ? ' sw-row-done' : '') + '">' +
+        '<span class="sw-box' + (x.it.done ? ' sw-box-on' : '') + '" data-st-toggle-item="' + x.sj.id + '|' + x.ch.id + '|' + x.it.id + '" title="' + (x.it.done ? 'Done — click to undo' : 'Click to tick') + '"></span>' +
+        '<span class="sw-dot" style="background:' + x.col + '" title="' + esc(x.sj.name) + '"></span>' +
+        '<span class="sw-name" title="' + esc(x.it.text) + '">' + esc(x.it.text) + '</span>' +
+        '<span class="sw-meta" title="' + esc(x.sj.name) + ' · ' + esc(x.ch.name) + '">' + esc(x.sj.name) + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'ring') {
+    var rows = allItems.length ? allItems.map(function(x) {
+      return '<div class="sw-row' + (x.it.done ? ' sw-row-done' : '') + '">' +
+        '<span class="sw-box' + (x.it.done ? ' sw-box-on' : '') + '" data-st-toggle-item="' + x.sj.id + '|' + x.ch.id + '|' + x.it.id + '" title="' + (x.it.done ? 'Done — click to undo' : 'Click to tick') + '"></span>' +
+        '<span class="sw-dot" style="background:' + x.col + '"></span>' +
+        '<span class="sw-name" title="' + esc(x.it.text) + '">' + esc(x.it.text) + '</span>' +
+        '<span class="sw-meta" title="' + esc(x.sj.name) + '">' + esc(x.sj.name) + '</span>' +
+      '</div>';
+    }).join('') : '';
+    return _swHeroRow(_swRing(counts.pct), counts.done + '/' + counts.total,
+        'subchapters done · ' + subs.length + ' subject' + (subs.length === 1 ? '' : 's')) +
+      '<div class="sw-rows">' + (rows || '<div class="wp-muted">No subchapters yet</div>') + '</div>';
+  }
+
+  if (style === 'columns') {
+    return '<div class="sw-cols">' + subStats.map(function(s) {
+      var leaves = [];
+      (s.sj.chapters || []).forEach(function(ch) {
+        (ch.items || []).forEach(function(it) {
+          leaves.push({ ch: ch, it: it });
+        });
+      });
+      var leafHtml = leaves.length ? leaves.map(function(l) {
+        return '<span class="sw-leaf' + (l.it.done ? ' done' : '') + '" data-st-toggle-item="' +
+          s.sj.id + '|' + l.ch.id + '|' + l.it.id + '" title="' + (l.it.done ? 'Done — click to undo' : 'Click to tick') + '">' +
+          '<span class="sw-box"></span><span class="sw-leaf-txt">' + esc(l.it.text) + '</span></span>';
+      }).join('') : '<span class="sw-col-empty">No subchapters</span>';
+      return '<div class="sw-col" style="--sw-c:' + s.col + '">' +
+        '<div class="sw-col-head"><span class="sw-dot"></span>' +
+          '<span class="sw-col-name" title="' + esc(s.sj.name) + '">' + esc(s.sj.name) + '</span>' +
+          '<i>' + s.c.done + '/' + s.c.total + '</i></div>' +
+        '<div class="sw-col-list">' + leafHtml + '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'focus') {
+    var queue = [];
+    subStats.forEach(function(s) {
+      (s.sj.chapters || []).forEach(function(ch) {
+        (ch.items || []).forEach(function(it) {
+          if (!it.done) queue.push({ s: s, ch: ch, it: it });
+        });
+      });
+    });
+    if (!queue.length) return '<div class="sw-empty-ok">All caught up — every subchapter is done.</div>';
+    return '<div class="sw-focus">' + queue.slice(0, 10).map(function(q) {
+      return '<span class="sw-focus-row" data-st-toggle-item="' + q.s.sj.id + '|' + q.ch.id + '|' + q.it.id + '" title="Click to tick">' +
+        '<span class="sw-box"></span>' +
+        '<span class="sw-focus-sub" style="color:' + q.s.col + '" title="' + esc(q.s.sj.name) + '">' + esc(q.s.sj.name) + '</span>' +
+        '<span class="sw-focus-txt">' + esc(q.it.text) + '</span>' +
+      '</span>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'board') {
+    return '<div class="sw-cards">' + subStats.map(function(s) {
+      var leaves = [];
+      (s.sj.chapters || []).forEach(function(ch) {
+        (ch.items || []).forEach(function(it) {
+          leaves.push({ ch: ch, it: it });
+        });
+      });
+      var tickRows = leaves.slice(0, 4).map(function(l) {
+        return '<div class="sw-leaf' + (l.it.done ? ' done' : '') + '" data-st-toggle-item="' + s.sj.id + '|' + l.ch.id + '|' + l.it.id + '" title="' + (l.it.done ? 'Done — click to undo' : 'Click to tick') + '">' +
+          '<span class="sw-box"></span><span class="sw-leaf-txt" title="' + esc(l.it.text) + '">' + esc(l.it.text) + '</span></div>';
+      }).join('');
+      return '<div class="sw-card" style="--sw-c:' + s.col + '">' +
+        '<div class="sw-card-top"><span class="sw-card-name" title="' + esc(s.sj.name) + '">' + esc(s.sj.name) + '</span>' +
+          '<span class="sw-card-pct">' + s.c.pct + '%</span></div>' +
+        _swBar(s.c.pct) +
+        '<div class="sw-card-meta">' + s.chapters + ' chapter' + (s.chapters === 1 ? '' : 's') +
+          ' · ' + s.c.done + '/' + s.c.total + ' subchapters</div>' +
+        (tickRows ? '<div class="sw-card-list">' + tickRows + '</div>' : '') +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  return '';
+}
+
+/* ─── Grades: bars · table · ring · cards · compact · target ─────── */
+
+function _gradesStyleBody(d, showAll, style) {
+  var esc = _wpEscape;
+  var visible = d.rows.filter(function(r) { return r.avg !== null || showAll; });
+  var toneOf = function(r) { return r.avg >= d.target ? 'ok' : (r.avg >= d.target - 5 ? 'warn' : 'bad'); };
+  var needOf = function(r) {
+    if (r.need === null) return '<span class="wp-muted">no grades</span>';
+    if (r.need > 100) return '<span class="wp-need wp-tone-bad">needs ' + r.need.toFixed(0) + ' — out of reach</span>';
+    if (r.need <= 0) return '<span class="wp-need wp-tone-ok">target secured</span>';
+    return '<span class="wp-need">needs ' + r.need.toFixed(0) + ' next</span>';
+  };
+
+  if (style === 'table') {
+    return '<div class="sw-table">' +
+      '<div class="sw-thead"><span>Subject</span><span>Avg</span><span>Grades</span></div>' +
+      visible.map(function(r) {
+        if (r.avg === null) {
+          return '<div class="sw-trow sw-row-empty"><span class="sw-tname">' + esc(r.label) + '</span>' +
+            '<span class="sw-tval wp-muted">—</span><span class="sw-tmeta wp-muted">0</span></div>';
+        }
+        return '<div class="sw-trow"><span class="sw-tname">' + esc(r.label) + '</span>' +
+          '<span class="sw-tval wp-tone-' + toneOf(r) + '">' + r.avg.toFixed(1) + '</span>' +
+          '<span class="sw-tmeta">' + r.n + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="wp-foot">weighted average ' + (d.overall === null ? '—' : d.overall.toFixed(1)) + ' · target ' + d.target + '</div>';
+  }
+
+  if (style === 'ring') {
+    var rows = visible.filter(function(r) { return r.avg !== null; }).map(function(r) {
+      return '<div class="sw-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+        '<span class="sw-val wp-tone-' + toneOf(r) + '">' + r.avg.toFixed(1) + '</span></div>';
+    }).join('');
+    return _swHeroRow(_swRing(d.overall === null ? 0 : d.overall, d.overall === null ? '—' : d.overall.toFixed(0)),
+        'target ' + d.target, d.graded + ' of ' + d.rows.length + ' subjects graded') +
+      '<div class="sw-rows">' + (rows || '<div class="wp-muted">No grades yet</div>') + '</div>';
+  }
+
+  if (style === 'cards') {
+    return '<div class="sw-cards">' + visible.map(function(r) {
+      if (r.avg === null) {
+        return '<div class="sw-card sw-card-empty"><span class="sw-card-name">' + esc(r.label) + '</span>' +
+          '<span class="sw-card-pct wp-muted">—</span><span class="sw-card-meta">no grades</span></div>';
+      }
+      return '<div class="sw-card" style="--sw-c:var(--accent)">' +
+        '<div class="sw-card-top"><span class="sw-card-name">' + esc(r.label) + '</span>' +
+          '<span class="sw-card-pct wp-tone-' + toneOf(r) + '">' + r.avg.toFixed(1) + '</span></div>' +
+        _swBar(r.avg, toneOf(r)) +
+        '<div class="sw-card-meta">' + needOf(r) + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'compact') {
+    return '<div class="sw-rows">' + visible.map(function(r) {
+      return '<div class="sw-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+        '<span class="sw-val ' + (r.avg === null ? 'wp-muted' : 'wp-tone-' + toneOf(r)) + '">' +
+        (r.avg === null ? '—' : r.avg.toFixed(1)) + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'target') {
+    var sorted = visible.filter(function(r) { return r.avg !== null; }).sort(function(a, b) {
+      var an = a.need === null ? 999 : a.need, bn = b.need === null ? 999 : b.need;
+      return bn - an;
+    });
+    if (!sorted.length) return _wpEmpty('No grades yet — add one in edit mode.');
+    return '<div class="sw-target">' + sorted.map(function(r) {
+      return '<div class="sw-target-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' + needOf(r) + '</div>';
+    }).join('') + '</div>' +
+      '<div class="wp-foot">target ' + d.target + ' · ' + d.graded + ' graded subject' + (d.graded === 1 ? '' : 's') + '</div>';
+  }
+
+  /* bars — the original weighted-average view */
+  var head = '<div class="wp-hero">' +
+    '<span class="wp-hero-val">' + (d.overall === null ? '—' : d.overall.toFixed(1)) + '</span>' +
+    '<span class="wp-hero-lbl">weighted average · target ' + d.target + '</span></div>';
+  if (!visible.length) return head + _wpEmpty('No grades yet — add one in edit mode.');
+  var rows2 = visible.map(function(r) {
+    if (r.avg === null) {
+      return '<div class="wp-row wp-row-empty"><span class="wp-row-name">' + esc(r.label) + '</span>' +
+        '<span class="wp-row-val wp-muted">no grades</span></div>';
+    }
+    return '<div class="wp-row"><span class="wp-row-name">' + esc(r.label) + '</span>' +
+      '<span class="wp-bar"><span class="wp-bar-fill wp-tone-' + toneOf(r) + '" style="width:' +
+      Math.max(0, Math.min(100, r.avg)).toFixed(1) + '%"></span></span>' +
+      '<span class="wp-row-val">' + r.avg.toFixed(1) + '</span></div>' +
+      '<div class="wp-sub">' + needOf(r) + '<span class="wp-muted">' + r.n + ' grade' + (r.n === 1 ? '' : 's') + '</span></div>';
+  }).join('');
+  return head + '<div class="wp-rows">' + rows2 + '</div>';
+}
+
+/* ─── Attendance: list · ring · split · heat · bars · compact ────── */
+
+function _attendanceStyleBody(d, showAll, style) {
+  var esc = _wpEscape;
+  var visible = d.rows.filter(function(r) { return r.total > 0 || showAll; });
+  if (!visible.length) return _wpEmpty('No classes logged yet — mark one in edit mode.');
+
+  var pctOf = function(r) { return r.pct === null ? null : r.pct; };
+  var toneOf = function(r) {
+    if (r.pct === null) return 'ghost';
+    if (r.pct < (100 - d.allowedPct)) return 'bad';
+    return r.pct < (100 - d.allowedPct / 2) ? 'warn' : 'ok';
+  };
+  var metaOf = function(r) {
+    if (r.pct === null) return '<span class="wp-muted">not started</span>';
+    if (r.left === 0) return '<span class="wp-need wp-tone-bad">no absences left</span>';
+    return '<span class="wp-need">can miss ' + r.left + ' more</span>';
+  };
+
+  if (style === 'ring') {
+    var rows = visible.filter(function(r) { return r.pct !== null; }).map(function(r) {
+      return '<div class="sw-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+        '<span class="sw-val wp-tone-' + toneOf(r) + '">' + r.pct.toFixed(0) + '%</span></div>';
+    }).join('');
+    return _swHeroRow(_swRing(d.overall === null ? 0 : d.overall, d.overall === null ? '—' : d.overall.toFixed(0) + '%'),
+        d.absent + ' absence' + (d.absent === 1 ? '' : 's'),
+        'allowed ' + d.allowedPct + '% · ' + d.total + ' classes logged') +
+      '<div class="sw-rows">' + (rows || '<div class="wp-muted">No attendance yet</div>') + '</div>';
+  }
+
+  if (style === 'split') {
+    var ok = [], risk = [];
+    visible.forEach(function(r) {
+      if (r.pct === null) return;
+      if (r.pct < (100 - d.allowedPct)) risk.push(r); else ok.push(r);
+    });
+    var col = function(title, list, cls) {
+      return '<div class="sw-col ' + cls + '"><div class="sw-col-head"><span class="sw-col-name">' + title + '</span>' +
+        '<i>' + list.length + '</i></div><div class="sw-col-list">' +
+        (list.length ? list.map(function(r) {
+          return '<div class="sw-split-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+            '<span class="sw-val wp-tone-' + toneOf(r) + '">' + r.pct.toFixed(0) + '%</span></div>';
+        }).join('') : '<span class="sw-col-empty">None</span>') +
+        '</div></div>';
+    };
+    return '<div class="sw-cols sw-cols-2">' +
+      col('On track', ok, 'sw-col-ok') + col('At risk', risk, 'sw-col-risk') + '</div>';
+  }
+
+  if (style === 'heat') {
+    return '<div class="sw-heat">' + visible.map(function(r) {
+      var dots = '';
+      var total = Math.min(24, r.total);
+      for (var i = 0; i < total; i++) {
+        var cls = i < r.p ? 'p' : (i < r.p + r.l ? 'l' : 'a');
+        dots += '<span class="sw-heat-dot sw-heat-' + cls + '"></span>';
+      }
+      return '<div class="sw-heat-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+        '<span class="sw-heat-dots">' + (dots || '<span class="wp-muted">—</span>') + '</span></div>';
+    }).join('') + '</div>' +
+      '<div class="wp-foot">present · late · absent' + (visible.some(function(r) { return r.total > 24; }) ? ' · first 24 shown' : '') + '</div>';
+  }
+
+  if (style === 'bars') {
+    return '<div class="sw-rows sw-rows-gap">' + visible.map(function(r) {
+      return '<div class="sw-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+        _swBar(r.pct === null ? 0 : r.pct, toneOf(r)) +
+        '<span class="sw-val">' + (r.pct === null ? '—' : r.pct.toFixed(0) + '%') + '</span></div>' +
+        '<div class="wp-att-btns">' +
+          '<button class="wp-chip wp-chip-ok" data-att-mark="p" data-att-subject="' + esc(r.id) + '">Present</button>' +
+          '<button class="wp-chip wp-chip-warn" data-att-mark="l" data-att-subject="' + esc(r.id) + '">Late</button>' +
+          '<button class="wp-chip wp-chip-bad" data-att-mark="a" data-att-subject="' + esc(r.id) + '">Absent</button>' +
+          '<button class="wp-chip wp-chip-ghost" data-att-mark="u" data-att-subject="' + esc(r.id) + '" title="Undo last">&#x21A9;</button>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'compact') {
+    return '<div class="sw-rows">' + visible.map(function(r) {
+      return '<div class="sw-row"><span class="sw-name" title="' + esc(r.label) + '">' + esc(r.label) + '</span>' +
+        '<span class="sw-val ' + (r.pct === null ? 'wp-muted' : 'wp-tone-' + toneOf(r)) + '">' +
+        (r.pct === null ? '—' : r.pct.toFixed(0) + '%') + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* list — the original view, with the mark buttons */
+  var head = '<div class="wp-hero">' +
+    '<span class="wp-hero-val">' + (d.overall === null ? '—' : d.overall.toFixed(0) + '%') + '</span>' +
+    '<span class="wp-hero-lbl">attended · ' + d.absent + ' absence' + (d.absent === 1 ? '' : 's') + ' logged</span></div>';
+  var rows2 = visible.map(function(r) {
+    return '<div class="wp-row"><span class="wp-row-name">' + esc(r.label) + '</span>' +
+      '<span class="wp-bar"><span class="wp-bar-fill wp-tone-' + toneOf(r) + '" style="width:' +
+      (r.pct === null ? 0 : Math.max(0, Math.min(100, r.pct)).toFixed(1)) + '%"></span></span>' +
+      '<span class="wp-row-val">' + (r.pct === null ? '—' : r.pct.toFixed(0) + '%') + '</span></div>' +
+      '<div class="wp-sub">' + metaOf(r) + '<span class="wp-muted">' + r.p + ' present · ' + r.l + ' late · ' + r.a + ' absent</span></div>' +
+      '<div class="wp-att-btns">' +
+        '<button class="wp-chip wp-chip-ok" data-att-mark="p" data-att-subject="' + esc(r.id) + '">Present</button>' +
+        '<button class="wp-chip wp-chip-warn" data-att-mark="l" data-att-subject="' + esc(r.id) + '">Late</button>' +
+        '<button class="wp-chip wp-chip-bad" data-att-mark="a" data-att-subject="' + esc(r.id) + '">Absent</button>' +
+        '<button class="wp-chip wp-chip-ghost" data-att-mark="u" data-att-subject="' + esc(r.id) + '" title="Undo last">&#x21A9;</button>' +
+      '</div>';
+  }).join('');
+  return head + '<div class="wp-rows">' + rows2 + '</div>';
+}
+
+/* ─── Flashcards: card · list · board · due · stats · compact ────── */
+
+function _flashcardsStyleBody(d, style) {
+  var esc = _wpEscape;
+  if (!d.decks.length) return _wpEmpty('No decks yet. Add a card in edit mode.');
+
+  var deckRow = function(dk, extra) {
+    return '<div class="sw-row"><span class="sw-name" title="' + esc(dk.label) + '">' + esc(dk.label) + '</span>' +
+      '<span class="sw-val">' + (dk.due ? dk.due + ' due' : '—') + '</span>' +
+      '<span class="sw-meta">' + dk.total + ' card' + (dk.total === 1 ? '' : 's') + '</span></div>' + (extra || '');
+  };
+
+  if (style === 'list') {
+    return _swHeroRow(_swRing(d.totalDue ? Math.min(100, (d.reviewed / (d.totalDue + d.reviewed || 1)) * 100) : 0, d.totalDue),
+        d.totalDue + ' due', d.reviewed + ' reviewed today · ' + d.decks.length + ' deck' + (d.decks.length === 1 ? '' : 's')) +
+      '<div class="sw-rows">' + d.decks.map(function(dk) { return deckRow(dk); }).join('') + '</div>';
+  }
+
+  if (style === 'board') {
+    return '<div class="sw-cards">' + d.decks.map(function(dk) {
+      return '<div class="sw-card" style="--sw-c:var(--accent)">' +
+        '<div class="sw-card-top"><span class="sw-card-name">' + esc(dk.label) + '</span>' +
+          '<span class="sw-card-pct' + (dk.due ? ' wp-tone-warn' : ' wp-tone-ok') + '">' + dk.due + '</span></div>' +
+        '<div class="sw-card-meta">' + dk.total + ' cards · ' + (dk.due ? dk.due + ' due' : 'all caught up') + '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+
+  if (style === 'due') {
+    var dueDecks = d.decks.filter(function(dk) { return dk.due > 0; });
+    return _swHeroRow(_swRing(d.totalDue ? 100 : 0, d.totalDue), d.totalDue + ' due now',
+        d.reviewed + ' reviewed today') +
+      '<div class="sw-rows">' + (dueDecks.length ? dueDecks.map(function(dk) { return deckRow(dk); }).join('') :
+        '<div class="sw-empty-ok">All caught up. Come back tomorrow.</div>') + '</div>';
+  }
+
+  if (style === 'stats') {
+    var boxes = [0, 0, 0, 0, 0];
+    d.decks.forEach(function(dk) {
+      dk.cards.forEach(function(c) {
+        var b = Math.max(1, Math.min(5, parseInt(c.box, 10) || 1));
+        boxes[b - 1] += 1;
+      });
+    });
+    var maxB = Math.max.apply(null, boxes) || 1;
+    return '<div class="sw-hero-row"><div class="sw-hero-txt"><b>' + d.reviewed + '</b><span>reviewed today</span></div>' +
+      '<div class="sw-hero-txt sw-hero-right"><b>' + d.totalDue + '</b><span>due now</span></div></div>' +
+      '<div class="sw-boxes">' + boxes.map(function(n, i) {
+        return '<div class="sw-box-col"><span class="sw-box-track"><span class="sw-box-fill" style="height:' +
+          Math.round((n / maxB) * 100) + '%"></span></span><span class="sw-box-lbl">' + (i + 1) + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="wp-foot">cards per box · box 1 is new</div>';
+  }
+
+  if (style === 'compact') {
+    return '<div class="sw-rows">' + d.decks.map(function(dk) {
+      return '<div class="sw-row"><span class="sw-name" title="' + esc(dk.label) + '">' + esc(dk.label) + '</span>' +
+        '<span class="sw-val ' + (dk.due ? 'wp-tone-warn' : 'wp-muted') + '">' + (dk.due ? dk.due + ' due' : '—') + '</span></div>';
+    }).join('') + '</div>';
+  }
+
+  /* card — the original study card */
+  if (!d.current) {
+    var lines = d.decks.map(function(dk) {
+      return '<div class="wp-row"><span class="wp-row-name">' + esc(dk.label) + '</span>' +
+        '<span class="wp-row-val wp-muted">' + dk.total + ' card' + (dk.total === 1 ? '' : 's') + '</span></div>';
+    }).join('');
+    return '<div class="wp-hero"><span class="wp-hero-val wp-tone-ok">0</span>' +
+      '<span class="wp-hero-lbl">due now · ' + d.reviewed + ' reviewed today</span></div>' +
+      '<div class="wp-rows">' + lines + '</div>' +
+      '<div class="wp-foot">All caught up. Come back tomorrow.</div>';
+  }
+
+  var card = d.current;
+  var box = Math.max(1, Math.min(5, parseInt(card.box, 10) || 1));
+  var head = '<div class="wp-hero"><span class="wp-hero-val">' + d.totalDue + '</span>' +
+    '<span class="wp-hero-lbl">due · ' + esc(d.active.label) + ' · box ' + box + '/5</span></div>';
+  var face = '<div class="wp-fc-face">' + esc(card.front) + '</div>';
+  if (d.showBack) face += '<div class="wp-fc-back">' + esc(card.back || '') + '</div>';
+  var controls = d.showBack
+    ? '<div class="wp-fc-btns"><button class="wp-chip wp-chip-bad" data-fc-again="1">Again</button>' +
+      '<button class="wp-chip wp-chip-ok" data-fc-good="1">Good</button></div>'
+    : '<div class="wp-fc-btns"><button class="wp-chip wp-chip-ghost" data-fc-show="1">Show answer</button></div>';
+  return head + face + controls +
+    '<div class="wp-foot">' + d.reviewed + ' reviewed today · ' + d.decks.length + ' deck' + (d.decks.length === 1 ? '' : 's') + '</div>';
 }
 
 
@@ -11013,6 +11668,17 @@ function _renderPomo(uid) {
   el.querySelectorAll('.pomo-dot').forEach(function(d, i) { d.classList.toggle('pomo-dot-on', i < pDone); });
   var fg = el.querySelector('.pomo-ring-fg');
   if (fg) fg.style.strokeDashoffset = 326.73 - (326.73 * pct / 100);
+  var _pAdhdFill = el.querySelector('.adhd-fill');
+  if (_pAdhdFill) {
+    var _pRem = s.total > 0 ? Math.max(0, Math.min(1, s.remaining / s.total)) : 0;
+    _pAdhdFill.setAttribute('d', _adhdSectorPath(60, 60, 50, 0, _pRem * 360));
+    el.style.setProperty('--adhd-c', _adhdUrgencyColor(s.total > 0 ? _pRem : null));
+  }
+  var _pAdhd = el.querySelector('.pomo-adhd');
+  if (_pAdhd) {
+    _pAdhd.classList.remove('pomo-adhd-focus', 'pomo-adhd-short', 'pomo-adhd-long');
+    _pAdhd.classList.add('pomo-adhd-' + s.phase);
+  }
   var btn = el.querySelector('[data-pomo-action="toggle"]');
   if (btn) {
     /* the primary button now holds an icon AND a word, so textContent would
@@ -11040,6 +11706,15 @@ function _renderTimer(uid) {
   if (fg) {
     var frac = (s.mode === 'countdown' && s.target > 0) ? Math.max(0, Math.min(1, s.elapsed / s.target)) : 0;
     fg.style.strokeDashoffset = 326.73 - 326.73 * frac;
+  }
+  var _tAdhdFill = el.querySelector('.adhd-fill');
+  if (_tAdhdFill) {
+    _tAdhdFill.setAttribute('d', _adhdSectorPath(60, 60, 50, 0, _adhdTimerSweep(s)));
+    var _tAdhdDisc = el.querySelector('.tw-adhd-disc');
+    if (_tAdhdDisc) _tAdhdDisc.classList.toggle('is-done', s.mode === 'countdown' && s.target > 0 && s.elapsed >= s.target && !s.running);
+    el.style.setProperty('--adhd-c', (s.mode === 'countdown' && s.target > 0)
+      ? _adhdUrgencyColor((s.target - s.elapsed) / s.target)
+      : ((hubContent.bubbleColors && hubContent.bubbleColors[uid]) || '#6366f1'));
   }
   /* the primary button now holds an icon AND a word, so textContent would
      wipe the glyph. Rebuild both parts. */
@@ -12179,25 +12854,25 @@ function setupHubEditEvents() {
     const field = span.dataset.edit;
     const idx = parseInt(span.dataset.idx);
     if (field === 'goals' && !isNaN(idx)) {
-      hubContent.goals[idx] = span.textContent.trim();
+      hubContent.goals[idx] = _lxSan(span.textContent);
       saveHubContent();
     } else if (field === 'priorities' && !isNaN(idx)) {
-      hubContent.priorities[idx] = span.textContent.trim();
+      hubContent.priorities[idx] = _lxSan(span.textContent);
       saveHubContent();
     } else if (field === 'todos' && !isNaN(idx)) {
-      hubContent.todos[idx].text = span.textContent.trim();
+      hubContent.todos[idx].text = _lxSan(span.textContent);
       saveHubContent();
     } else if (field === 'todayTodos' && !isNaN(idx)) {
       var _ttl = _todayTodosItems();
-      if (_ttl[idx]) { _ttl[idx].text = span.textContent.trim(); saveHubContent(); }
+      if (_ttl[idx]) { _ttl[idx].text = _lxSan(span.textContent); saveHubContent(); }
     } else if (field === 'today') {
       var _ett = span.dataset.tid;
       if (_ett && typeof getTask === 'function' && typeof updateTask === 'function' && getTask(_ett)) updateTask(_ett, { title: span.textContent.trim() });
     } else if (field === 'habits' && !isNaN(idx)) {
-      hubContent.habits[idx] = span.textContent.trim();
+      hubContent.habits[idx] = _lxSan(span.textContent);
       saveHubContent();
     } else if (field === 'links-label' && !isNaN(idx)) {
-      hubContent.links[idx].label = span.textContent.trim();
+      hubContent.links[idx].label = _lxSan(span.textContent);
       saveHubContent();
     } else if (field === 'links-url' && !isNaN(idx)) {
       hubContent.links[idx].url = span.textContent.trim();
@@ -12207,20 +12882,20 @@ function setupHubEditEvents() {
       saveHubContent();
     } else if (field === 'study-subject') {
       var _ss = _findStudy(span.dataset.sid);
-      if (_ss.sj) { _ss.sj.name = span.textContent.trim(); saveHubContent(); }
+      if (_ss.sj) { _ss.sj.name = _lxSan(span.textContent); saveHubContent(); }
     } else if (field === 'study-chapter') {
       var _sc = _findStudy(span.dataset.sid, span.dataset.cid);
-      if (_sc.ch) { _sc.ch.name = span.textContent.trim(); saveHubContent(); }
+      if (_sc.ch) { _sc.ch.name = _lxSan(span.textContent); saveHubContent(); }
     } else if (field === 'study-item') {
       var _si = _findStudy(span.dataset.sid, span.dataset.cid, span.dataset.iid);
-      if (_si.it) { _si.it.text = span.textContent.trim(); saveHubContent(); }
+      if (_si.it) { _si.it.text = _lxSan(span.textContent); saveHubContent(); }
     } else if (field === 'reading-title' && !isNaN(idx)) {
       if (!hubContent.reading[idx]) hubContent.reading[idx] = { title: '', author: '', done: false };
-      hubContent.reading[idx].title = span.textContent.trim();
+      hubContent.reading[idx].title = _lxSan(span.textContent);
       saveHubContent();
     } else if (field === 'reading-author' && !isNaN(idx)) {
       if (!hubContent.reading[idx]) hubContent.reading[idx] = { title: '', author: '', done: false };
-      hubContent.reading[idx].author = span.textContent.trim();
+      hubContent.reading[idx].author = _lxSan(span.textContent);
       saveHubContent();
     }
     if (!span.textContent.trim() && field !== 'today') {
@@ -12798,6 +13473,18 @@ function setupHubEditEvents() {
       renderHubBento();
       return;
     }
+    const hwSubj = e.target.closest('.w-hw-subject');
+    if (hwSubj) {
+      const hwItem = hwSubj.closest('.w-hw-item');
+      if (hwItem) {
+        e.stopPropagation();
+        const _idx = parseInt(hwItem.dataset.idx);
+        if (isNaN(_idx) || !hubContent.homework || !hubContent.homework[_idx]) return;
+        const _sel = hwItem.querySelector('[data-hw-subject-idx="' + _idx + '"]');
+        if (_sel) { try { _sel.showPicker(); } catch (err) { try { _sel.click(); } catch (err2) {} } }
+        return;
+      }
+    }
     const calNav = e.target.closest('[data-cal-nav]');
     if (calNav) {
       e.preventDefault();
@@ -12820,23 +13507,34 @@ function setupHubEditEvents() {
       e.stopPropagation();
       var idx = parseInt(hwDue.dataset.hwDue);
       if (isNaN(idx) || !hubContent.homework || !hubContent.homework[idx]) return;
+      var hw = hubContent.homework[idx];
+      if (hwDue.dataset.editing === '1') return;
+      hwDue.dataset.editing = '1';
+      var origHtml = hwDue.innerHTML;
+      hwDue.innerHTML = '';
       var input = document.createElement('input');
       input.type = 'date';
-      input.value = hubContent.homework[idx].due || '';
-      input.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9999;padding:8px 12px;border-radius:8px;border:1px solid var(--border-color);background:var(--surface-container-high);color:var(--text-primary);font-size:0.85rem;';
-      function closePicker() {
-        if (input.value !== hubContent.homework[idx].due) {
-          hubContent.homework[idx].due = input.value;
-          saveHubContent();
-          renderHubBento();
-        }
-        input.remove();
+      input.id = 'hwDueInline-' + idx;
+      input.value = hw.due || '';
+      input.style.cssText = 'width:110px;border:none;background:transparent;color:var(--text-primary);font-size:inherit;outline:none;padding:0 2px;';
+      hwDue.appendChild(input);
+      window.initDatePicker(input.id);
+      function restore() {
+        if (hwDue.isConnected) renderHubBento();
       }
-      input.addEventListener('blur', closePicker);
-      input.addEventListener('change', closePicker);
-      document.body.appendChild(input);
-      input.focus();
-      input.showPicker && input.showPicker();
+      input.addEventListener('change', function () {
+        if (input.value !== hw.due) { hw.due = input.value; saveHubContent(); }
+        restore();
+      });
+      document.addEventListener('click', function hwd(ev) {
+        if (!hwDue.isConnected) { document.removeEventListener('click', hwd, true); return; }
+        if (hwDue.contains(ev.target)) return;
+        var pop = document.querySelector('.dp-pop.dp-open');
+        if (pop && pop.contains(ev.target)) return;
+        document.removeEventListener('click', hwd, true);
+        restore();
+      }, true);
+      if (input._dp && input._dp.open) input._dp.open();
       return;
     }
     const stDelSubj = e.target.closest('[data-st-del-subject]');
@@ -12849,6 +13547,14 @@ function setupHubEditEvents() {
       if (_dsi !== -1) { _dss.splice(_dsi, 1); saveHubContent(); renderHubBento(); }
       return;
     }
+    const stSubOnly = e.target.closest('[data-st-subonly-toggle]');
+    if (stSubOnly) {
+      if (!hubEditMode) return;
+      e.stopPropagation();
+      var _sot = _findStudy(stSubOnly.dataset.stSubonlyToggle);
+      if (_sot.sj) { _sot.sj.subChapters = _sot.sj.subChapters === false; saveHubContent(); renderHubBento(); }
+      return;
+    }
     const stDelChap = e.target.closest('[data-st-del-chapter]');
     if (stDelChap) {
       if (!hubEditMode) return;
@@ -12858,6 +13564,25 @@ function setupHubEditEvents() {
       if (_dc.sj && _dc.ch) {
         var _dci = _dc.sj.chapters.indexOf(_dc.ch);
         if (_dci !== -1) { _dc.sj.chapters.splice(_dci, 1); saveHubContent(); renderHubBento(); }
+      }
+      return;
+    }
+    const stChapToggle = e.target.closest('[data-st-chap-toggle]');
+    if (stChapToggle) {
+      var _ctp = (stChapToggle.dataset.stChapToggle || '').split('|');
+      var _ct = _findStudy(_ctp[0], _ctp[1]);
+      if (_ct.ch) { _ct.ch.done = !_ct.ch.done; saveHubContent(); renderHubBento(); }
+      return;
+    }
+    const stChapDel = e.target.closest('[data-st-chap-del]');
+    if (stChapDel) {
+      if (!hubEditMode) return;
+      e.stopPropagation();
+      var _cdp = (stChapDel.dataset.stChapDel || '').split('|');
+      var _cd = _findStudy(_cdp[0], _cdp[1]);
+      if (_cd.sj && _cd.ch) {
+        var _cdi = _cd.sj.chapters.indexOf(_cd.ch);
+        if (_cdi !== -1) { _cd.sj.chapters.splice(_cdi, 1); saveHubContent(); renderHubBento(); }
       }
       return;
     }
@@ -12929,7 +13654,7 @@ function setupHubEditEvents() {
     }
     const stTogChap = e.target.closest('[data-st-toggle-chap]');
     if (stTogChap) {
-      if (e.target.closest('[contenteditable],button,.w-todo-box,[data-st-toggle-item],[data-st-add-item],[data-st-drag-chap]')) return;
+      if (e.target.closest('[contenteditable],button,.w-todo-box:not([data-st-chap-toggle]),[data-st-toggle-item],[data-st-add-item],[data-st-drag-chap]')) return;
       var _tcp = (stTogChap.dataset.stToggleChap || '').split('|');
       var _tct = _findStudy(_tcp[0], _tcp[1]);
       if (_tct.ch) { _tct.ch.collapsed = !_tct.ch.collapsed; saveHubContent(); renderHubBento(); }
@@ -13220,12 +13945,15 @@ function setupHubEditEvents() {
       var _exDateIn = _exBub ? _exBub.querySelector('[data-ex-date]') : null;
       var _exTitle = _exTitleIn ? String(_exTitleIn.value || '').trim() : '';
       var _exDate = _exDateIn ? String(_exDateIn.value || '').trim() : '';
+      var _exSubjIn = _exBub ? _exBub.querySelector('[data-ex-subject]') : null;
+      var _exSubject = _exSubjIn ? String(_exSubjIn.value || '').trim() : '';
       if (_exTitle && /^\d{4}-\d{2}-\d{2}$/.test(_exDate)) {
         if (!Array.isArray(hubContent.exams)) hubContent.exams = [];
         hubContent.exams.push({
           id: 'ex' + Date.now() + Math.floor(Math.random() * 1000),
           title: _exTitle.slice(0, 60),
           date: _exDate,
+          tag: _exSubject,
           topics: []
         });
         saveHubContent();
@@ -13529,6 +14257,13 @@ function setupHubEditEvents() {
     const wrap = e.target.closest('[data-img-picker]');
     if (!wrap) return;
     if (!hubEditMode) return;
+    // Double-tap the image to change it; a single tap is reserved for dragging the widget.
+    var _tapTime = Date.now();
+    if ((_tapTime - (wrap._imgTapAt || 0)) > 450) {
+      wrap._imgTapAt = _tapTime;
+      return;
+    }
+    wrap._imgTapAt = 0;
     var _pickerBubble = wrap.closest('.bento-bubble');
     window._onImageSaved = function(_imgId, _url) {
       var _uid = _pickerBubble ? _pickerBubble.dataset.bubble : null;
@@ -13562,7 +14297,7 @@ function setupHubEditEvents() {
       var cur = cover.querySelector('img[data-image-id="' + id + '"], video[data-image-id="' + id + '"]');
       if (!cur) return;
       if (typeof setMediaSrc === 'function') setMediaSrc(cur, id, url);
-      else { cur.src = url; cur.style.display = url ? 'block' : 'none'; }
+      else { cur.src = url; cur.style.display = url ? 'block' : 'none'; if (url && typeof _revealImage === 'function') { try { _revealImage(cur); } catch (e) {} } }
     };
     openImagePicker(id);
   });
@@ -14040,7 +14775,7 @@ updateSectionHandles = function() {
       var btn = document.createElement('button');
       btn.className = 'plus-action-item';
       btn.innerHTML = '<span style="width:18px;text-align:center;flex-shrink:0;color:' + (a.color || 'var(--text-primary)') + '">' + a.icon + '</span>' + a.label;
-      btn.addEventListener('click', function() { closeHubMenu(); handleAction(a.id); });
+      btn.addEventListener('click', function() { handleAction(a.id); });
       list.appendChild(btn);
     });
   }

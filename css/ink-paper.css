@@ -1,0 +1,132 @@
+/* Havën Schedule — Ink & Paper (Hub & Schedule only)
+   Gives the Hub and Schedule pages the same design system as
+   Progress / Goals / Finance: calm white paper in light mode,
+   pure black in dark mode. No gray surfaces anywhere.
+   Loaded after style.css so it wins on equal specificity. */
+
+/* ─── Dark: fully black, not gray ─────────────────────────── */
+html:not(.light) {
+  --surface-dim: #000000;
+  --surface: #000000;
+  --surface-bright: #0a0a0a;
+  --surface-container-lowest: #000000;
+  --surface-container-low: #0a0a0a;
+  --surface-container: #0a0a0a;
+  --surface-container-high: #171717;
+  --surface-container-highest: #262626;
+  --surface-variant: #171717;
+
+  --bg-primary: #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-tertiary: #0a0a0a;
+  --bg-sidebar: #000000;
+  --bg-card: #0a0a0a;
+  --bg-elevated: #171717;
+  --bg-overlay: rgba(0, 0, 0, 0.75);
+
+  --border-color: #262626;
+  --border-subtle: #1a1a1a;
+  --outline-variant: rgba(255, 255, 255, 0.15);
+  --outline: rgba(255, 255, 255, 0.4);
+  --skeleton-base: #171717;
+  --card-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.02);
+}
+
+/* ─── Light: white paper, ink black ───────────────────────── */
+html.light {
+  --surface-dim: #e5e5e5;
+  --surface: #ffffff;
+  --surface-bright: #fafafa;
+  --surface-container-lowest: #f4f4f4;
+  --surface-container-low: #fafafa;
+  --surface-container: #f5f5f5;
+  --surface-container-high: #ebebeb;
+  --surface-container-highest: #dedede;
+  --surface-variant: #ebebeb;
+
+  --bg-primary: #ffffff;
+  --bg-secondary: #fafafa;
+  --bg-tertiary: #f5f5f5;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-overlay: rgba(0, 0, 0, 0.25);
+
+  --border-color: #e5e5e5;
+  --border-subtle: #f0f0f0;
+  --text-primary: #000000;
+  --text-secondary: #525252;
+  --text-tertiary: #737373;
+  --text-inverse: #ffffff;
+  --on-surface: #000000;
+  --on-surface-variant: #525252;
+  --outline-variant: rgba(0, 0, 0, 0.12);
+  --skeleton-base: #e5e5e5;
+}
+
+/* ─── Page shell: goals/progress structure ────────────────── */
+.hub-main.hub-main-pad { background: var(--bg-primary); }
+.hub-content {
+  display: flex; flex-direction: column;
+  min-height: 0; width: 100%;
+}
+.hub-content > * { flex-shrink: 0; }
+
+@media (min-width: 768px) {
+  .hub-main.hub-main-pad .hub-section-wrap[data-hub-section="sleep"] {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* ─── Hero: edge-to-edge black band, both themes ─────────── */
+.mono-hero {
+  position: relative;
+  overflow: hidden;
+  background: #000000;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+.mono-hero .hero-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; opacity: 0.85;
+}
+.mono-hero .hero-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(to right, #000000 0%, transparent 55%);
+}
+.mono-hero h1 { color: #ffffff !important; }
+
+/* ─── Flat Ink & Paper cards ─────────────────────────────── */
+.glass-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+.glass-card::after { display: none; }
+.glass-card:hover { border-color: var(--text-secondary); box-shadow: none; }
+html.light .glass-card.dark-stat { background: #111111; border-color: #262626; }
+
+.sleep-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: none;
+}
+.sleep-card:hover { border-color: var(--text-secondary); }
+.sleep-stat { background: var(--bg-secondary); border-color: var(--border-subtle); }
+
+.hub-minifooter { background: var(--bg-primary); border-top-color: var(--border-color); }
+.hub-section-header { background: var(--bg-card); border-color: var(--border-subtle); }
+
+.bento-bubble { box-shadow: none; }
+
+/* Schedule page surfaces now resolve entirely from the tokens above */
+
+/* Hub mobile placeholder: the page now wraps everything in .hub-content,
+   so the shared rule that hides .hub-main children must target the
+   wrapper's children instead of the wrapper itself. */
+html.hub-mobile-disabled .hub-main > .hub-content { display: flex !important; }
+html.hub-mobile-disabled .hub-main > .hub-content > *:not(.hub-mobile-coming-soon) { display: none !important; }

@@ -1,15 +1,15 @@
 /* ============================================
-   Havën Schedule — Schedule Page (Week Grid)
+   HavÃ«n Schedule â€” Schedule Page (Week Grid)
    ============================================ */
 
-// ─── VIEW STATE ────────────────────────────────────────────
+// â”€â”€â”€ VIEW STATE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 let currentView = 'week'; // 'week' | 'month' | 'agenda'
 let currentMonthDate = new Date();
 let mobileDayDate = null; // current day shown in mobile single-day view
 
-function isMobileLayout() { return window.innerWidth < 640; }
+function isMobileLayout() { return window.innerWidth <= 640; }
 
-// Mobile add-task FAB — create on demand
+// Mobile add-task FAB â€” create on demand
 let _mobileAddFab = null;
 function ensureMobileAddFab() {
   if (_mobileAddFab && _mobileAddFab.parentNode) return _mobileAddFab;
@@ -37,7 +37,7 @@ function updateMobileAddFabVisibility() {
   }
 }
 
-// Mobile day navigation — moves within the current week
+// Mobile day navigation â€” moves within the current week
 function navigateMobileDay(direction) {
   const ws = state.currentWeekStart;
   const today = new Date();
@@ -47,7 +47,7 @@ function navigateMobileDay(direction) {
   const nextStr = formatDate(next);
   const weekEnd = addDays(ws, 7);
   
-  // Cross week boundary — advance the week directly (avoid recursion via goNext/goPrev)
+  // Cross week boundary â€” advance the week directly (avoid recursion via goNext/goPrev)
   if (next < ws) {
     state.currentWeekStart = addDays(ws, -7);
     // Set to the last day of previous week (Saturday for Mon-based week)
@@ -118,7 +118,7 @@ function _onSwipeEnd(e) {
   }
 }
 
-// ─── DOM REFS (page-specific) ──────────────────────────────
+// â”€â”€â”€ DOM REFS (page-specific) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 dom.grid          = $('#calendarGrid');
 dom.container     = $('#calendarContainer');
 dom.weekLabel     = $('#weekLabel');
@@ -126,7 +126,6 @@ dom.weekLabelHero = $('#weekLabelHero');
 dom.taskCount     = $('#taskCount');
 dom.localTz       = $('#localTz');
 dom.utcTz         = $('#utcTz');
-
 
 
 dom.taskOverlay    = $('#taskOverlay');
@@ -183,17 +182,17 @@ function gridEndTime(startStr, endStr) {
   if (isNaN(rawEnd)) return rawStart + 60;
   // If both are < START_HOUR (legacy "04:00" format), both are next-day
   if (rawStart < START_HOUR * 60 && rawEnd < START_HOUR * 60) return rawEnd + 1440;
-  // If start is next-day but end isn't (e.g. "04:00"→"05:00"), push end too
+  // If start is next-day but end isn't (e.g. "04:00"â†’"05:00"), push end too
   if (rawStart < START_HOUR * 60 && rawEnd >= START_HOUR * 60) return rawEnd + 1440;
-  // If start ≥ START_HOUR but end is early next-day (e.g. "23:00"→"00:00"), push end
-  if (rawEnd < START_HOUR * 60) return rawEnd + 1440;
+  // If start â‰¥ START_HOUR but end is early next-day (e.g. "23:00"â†’"00:00"), push end
+  if (rawEnd <= START_HOUR * 60) return rawEnd + 1440;
   return rawEnd;
 }
 
-// Unified drag state — handles task-reschedule, quick-add→grid
+// Unified drag state â€” handles task-reschedule, quick-addâ†’grid
 let gridDrag = null;
 
-// Resize state — handles task card bottom-edge resize
+// Resize state â€” handles task card bottom-edge resize
 let resizeState = null;
 
 // Task id of the card just placed by drag/drop (for a one-shot settle animation)
@@ -204,7 +203,7 @@ let weekPrefs = { workHours: false, hideDone: false, didAutoScroll: false, densi
 
 // The grid's first and last rendered hour. Work-hours mode starts the grid at 7am
 // rather than 5am, so every position calculation must read these instead of
-// assuming START_HOUR — otherwise cards, the now-line and drag maths all sit two
+// assuming START_HOUR â€” otherwise cards, the now-line and drag maths all sit two
 // hours too low whenever that mode is on.
 let _gridStartHour = (typeof START_HOUR !== 'undefined') ? START_HOUR : 5;
 let _gridEndHour = _gridStartHour + ((typeof VISIBLE_HOURS !== 'undefined') ? VISIBLE_HOURS : 24);
@@ -217,9 +216,9 @@ try {
 function saveWeekPrefs() {
   try { localStorage.setItem('haven-week-prefs', JSON.stringify({ workHours: weekPrefs.workHours, hideDone: weekPrefs.hideDone, density: weekPrefs.density })); } catch (e) {}
 }
-// ─── SCHEDULE OPTIONS (row height + weekends) ──────────────
+// â”€â”€â”€ SCHEDULE OPTIONS (row height + weekends) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Density rides on --hour-height (css/style.css:109), which both .time-slot and
-// .hour-slot already read — so the grid re-measures itself and drag maths follows.
+// .hour-slot already read â€” so the grid re-measures itself and drag maths follows.
 // Scoped to min-width 768px so the small-screen breakpoints keep control.
 const SCH_DENSITY_CLASSES = ['sch-density-compact', 'sch-density-normal', 'sch-density-roomy'];
 function applyScheduleDensity(key) {
@@ -264,7 +263,7 @@ function initScheduleOptions() {
     saveWeekPrefs();
     applyScheduleDensity(weekPrefs.density);
     // The grid rows resize themselves from --hour-height, but every card's top
-    // and min-height are inline pixels measured at render time — without this
+    // and min-height are inline pixels measured at render time â€” without this
     // the cards keep the old density's geometry and drift off the hour lines.
     renderCalendar();
   });
@@ -278,7 +277,7 @@ function initScheduleOptions() {
   });
 }
 
-// ─── TASK CARD SKINS ──────────────────────────────────────
+// â”€â”€â”€ TASK CARD SKINS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Mirrors the hub canvas skins (HUB_SKINS in hub-visuals.js) but drives
 // .calendar-task instead of .bento-bubble. Each id maps to a [data-task-skin]
 // token block in css/style.css; adding a skin = one entry here + one block.
@@ -309,7 +308,7 @@ function applyTaskCardSkin(id) {
   const use = id || readTaskCardSkin();
   const host = document.getElementById('calendarContainer');
   if (host) {
-    // The default skin ships no tokens, so drop the attribute entirely —
+    // The default skin ships no tokens, so drop the attribute entirely â€”
     // same as _paintHubSkin() does for 'default'.
     if (use === TASK_CARD_SKINS[0].id) host.removeAttribute('data-task-skin');
     else host.setAttribute('data-task-skin', use);
@@ -320,7 +319,7 @@ function applyTaskCardSkin(id) {
 }
 
 // The preview mini reuses the real .calendar-task / .task-* classes so the
-// [data-task-skin] consumer rules style it — a preview can never drift from
+// [data-task-skin] consumer rules style it â€” a preview can never drift from
 // the live card. Only the grid's absolute positioning is undone (see CSS).
 function taskCardSkinPreviewHtml(id) {
   const s = taskCardSkinById(id);
@@ -419,7 +418,7 @@ function slotAddBtnHTML(dateStr, mins) {
   return '<button class="slot-add" data-slot-add="' + dateStr + '|' + mins + '" title="Add task">+</button>';
 }
 
-// ─── PAGE CALLBACKS (called from shared.js) ─────────────────
+// â”€â”€â”€ PAGE CALLBACKS (called from shared.js) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 pageAfterTaskSave = () => {
   try {
     const ed = state.editingTask ? getTask(state.editingTask) : null;
@@ -432,7 +431,7 @@ pageAfterTaskSave = () => {
 };
 pageAfterImport = () => { renderCalendar(); };
 
-// ─── API STATUS ────────────────────────────────────────────
+// â”€â”€â”€ API STATUS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function updateApiStatus() {
   const hasKey = state.apiKey && state.apiKey.length > 0;
   dom.apiStatus?.classList.toggle('active', hasKey);
@@ -454,7 +453,7 @@ function updateHolidayToggle() {
   }
 }
 
-// ─── VIEW SWITCH ──────────────────────────────────────────
+// â”€â”€â”€ VIEW SWITCH â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function switchView(view) {
   currentView = view;
   state.currentView = view;
@@ -465,7 +464,7 @@ function switchView(view) {
   saveState();
 }
 
-// ─── TZ DISPLAY ────────────────────────────────────────────
+// â”€â”€â”€ TZ DISPLAY â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function updateTzDisplay() {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const offset = -new Date().getTimezoneOffset();
@@ -476,7 +475,7 @@ function updateTzDisplay() {
   if (dom.utcTz) dom.utcTz.textContent = `UTC${sign}${hours}:${mins}`;
 }
 
-// ─── CALENDAR RENDERING ────────────────────────────────────
+// â”€â”€â”€ CALENDAR RENDERING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderMiniWeek() {
   const mini = document.getElementById('miniWeekDays');
   if (!mini) return;
@@ -568,8 +567,10 @@ function renderWeekView() {
     if (st.overlaps >= 2 || st.mins > 480) cls.push('day-crowded');
     const tot = st.mins > 0 ? fmtDur(st.mins) : (st.count ? st.count + ' task' + (st.count > 1 ? 's' : '') : '');
     html += `<div class="${cls.join(' ')}" data-date="${ds}">
-      <span class="day-name">${getDayName(day, true)}</span>
-      <span class="day-number">${day.getDate()}</span>
+      <span class="day-pill">
+        <span class="day-name">${getDayName(day, true)}</span>
+        <span class="day-number">${day.getDate()}</span>
+      </span>
       ${tot ? `<span class="day-total">${tot}</span>` : ''}</div>`;
   }
 
@@ -600,10 +601,10 @@ function renderWeekView() {
   const monthLabel = formatDateLabel(firstDay);
   if (firstDay.getMonth() !== lastDay.getMonth()) {
     const endLabel = lastDay.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-    dom.weekLabel.textContent = `${monthLabel} – ${endLabel}`;
+    dom.weekLabel.textContent = `${monthLabel} â€“ ${endLabel}`;
     if (dom.weekLabelHero) dom.weekLabelHero.textContent = dom.weekLabel.textContent;
   } else {
-    dom.weekLabel.textContent = `${monthLabel.slice(0, -5)} ${firstDay.getDate()} – ${lastDay.getDate()}, ${firstDay.getFullYear()}`;
+    dom.weekLabel.textContent = `${monthLabel.slice(0, -5)} ${firstDay.getDate()} â€“ ${lastDay.getDate()}, ${firstDay.getFullYear()}`;
     if (dom.weekLabelHero) dom.weekLabelHero.textContent = dom.weekLabel.textContent;
   }
   dom.taskCount.textContent = state.tasks.filter(t => !isWhiteboardTask(t)).length;
@@ -611,7 +612,7 @@ function renderWeekView() {
   attachTimeAxisTooltips();
 }
 
-// ─── MOBILE DAY VIEW ──────────────────────────────────────
+// â”€â”€â”€ MOBILE DAY VIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderMobileDayView() {
   const weekStart = state.currentWeekStart;
   const days = getWeekRange(weekStart);
@@ -646,8 +647,10 @@ function renderMobileDayView() {
   }
   const mTot = mMins > 0 ? fmtDur(mMins) : (mdt.length ? mdt.length + ' tasks' : '');
   html += `<div class="${headerCls.join(' ')}" data-date="${mobileDayDate}">
-    <span class="day-name">${getDayName(activeDay, false)}</span>
-    <span class="day-number">${activeDay.getDate()}</span>
+    <span class="day-pill">
+      <span class="day-name">${getDayName(activeDay, false)}</span>
+      <span class="day-number">${activeDay.getDate()}</span>
+    </span>
     ${mTot ? `<span class="day-total">${mTot}</span>` : ''}
   </div>`;
 
@@ -693,7 +696,7 @@ function renderMobileDayView() {
   renderTasks();
   renderCurrentTime();
 
-  // Update week label — show the selected day name
+  // Update week label â€” show the selected day name
   const dayLabel = activeDay.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   dom.weekLabel.textContent = dayLabel;
   if (dom.weekLabelHero) dom.weekLabelHero.textContent = dayLabel;
@@ -708,7 +711,7 @@ function renderMobileDayView() {
   updateMobileAddFabVisibility();
 }
 
-// ─── MOBILE DAY SELECTOR BAR (rendered outside the grid) ──
+// â”€â”€â”€ MOBILE DAY SELECTOR BAR (rendered outside the grid) â”€â”€
 function renderMobileDayBar(weekStart, todayStr) {
   let bar = document.getElementById('schMobileDayBar');
   if (!bar) {
@@ -962,6 +965,8 @@ function removeGridDragListeners() {
   document.removeEventListener('touchmove', onDragMove);
   document.removeEventListener('touchend', onDragEnd);
   document.removeEventListener('touchcancel', onDragEnd);
+  window.removeEventListener('blur', onDragEnd);
+  document.removeEventListener('pointercancel', onDragEnd);
 }
 
 function moveFocused(mins) {
@@ -1020,7 +1025,8 @@ function bindSlotCreate() {
     const px = actualHourHeight();
     cDrag.el.style.top = ((a - Number(best.dataset.time || 0)) / 60 * px) + 'px';
     cDrag.el.style.height = Math.max(18, (b - a) / 60 * px) + 'px';
-    cDrag.el.querySelector('span').textContent = formatCompactTime(minutesToTime(a), minutesToTime(b));
+    cDrag.el.querySelector('span').textContent =
+      formatCompactTime(minutesToTime(a), minutesToTime(b)) + ' Â· ' + fmtDur(b - a);
     best.classList.add('slot-hover');
   });
   document.addEventListener('mouseup', (e) => {
@@ -1349,7 +1355,7 @@ function renderMonthView() {
   renderMiniWeek();
 }
 
-// ─── AGENDA VIEW ───────────────────────────────────────────
+// â”€â”€â”€ AGENDA VIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderAgendaView() {
   const weekStart = state.currentWeekStart;
   const weekEnd = addDays(weekStart, 7);
@@ -1383,9 +1389,9 @@ function renderAgendaView() {
   let label;
   if (firstDay.getMonth() !== lastDay.getMonth()) {
     const endLabel = lastDay.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-    label = `${monthLabel} – ${endLabel}`;
+    label = `${monthLabel} â€“ ${endLabel}`;
   } else {
-    label = `${monthLabel.slice(0, -5)} ${firstDay.getDate()} – ${lastDay.getDate()}, ${firstDay.getFullYear()}`;
+    label = `${monthLabel.slice(0, -5)} ${firstDay.getDate()} â€“ ${lastDay.getDate()}, ${firstDay.getFullYear()}`;
   }
   dom.weekLabel.textContent = label;
   if (dom.weekLabelHero) dom.weekLabelHero.textContent = label;
@@ -1415,7 +1421,7 @@ function renderAgendaView() {
       for (const task of tasks) {
         const meta = TAG_COLORS[task.tag] || TAG_COLORS.daily;
         const doneCls = task.completed ? 'agenda-task-done' : '';
-        const repeatIcon = task.repeat && task.repeat.type !== 'none' ? ' ⟳' : '';
+        const repeatIcon = task.repeat && task.repeat.type !== 'none' ? ' âŸ³' : '';
         html += `<div class="agenda-task ${doneCls}" data-task-id="${task.id}">
           <div class="agenda-task-time">
             <span class="agenda-task-start">${formatTimeRange(task.startTime, task.endTime)}</span>
@@ -1426,8 +1432,8 @@ function renderAgendaView() {
               ${escapeHtml(task.title)}${repeatIcon}
             </div>
             <div class="agenda-task-meta">
-              <span class="agenda-tag" style="color:${meta.text};background:color-mix(in srgb, ${meta.text} 15%, transparent)">${task.tag}</span>
-              ${task.notes ? `<span class="agenda-notes">${escapeHtml(task.notes.slice(0, 60))}${task.notes.length > 60 ? '…' : ''}</span>` : ''}
+              <span class="agenda-tag" style="color:${meta.text};background:color-mix(in srgb, ${meta.text} 15%, transparent)">${escapeHtml(task.tag)}</span>
+              ${task.notes ? `<span class="agenda-notes">${escapeHtml(task.notes.slice(0, 60))}${task.notes.length > 60 ? 'â€¦' : ''}</span>` : ''}
             </div>
           </div>
           <button class="agenda-delete" data-task-id="${task.id}" title="Delete">
@@ -1599,7 +1605,7 @@ function renderTasks() {
       var shortTime = '';
       if (task.startTime) {
         shortTime = formatCompactTime(task.startTime, task.endTime);
-        if (durText) shortTime += ' · ' + durText;
+        if (durText) shortTime += ' Â· ' + durText;
       }
       const prioIcon = task.priority === 1 ? `<span class="task-prio-icon prio-1" title="Urgent">!</span>` : '';
       el.innerHTML = `<div class="task-body${pCls}">
@@ -1750,15 +1756,15 @@ function renderCurrentTime() {
   if (!col) return;
   const mins = now.getHours() * 60 + now.getMinutes();
   const actualHH = dom.grid.querySelector('.day-column')?.getBoundingClientRect().height || HOUR_HEIGHT;
-  const top = ((mins - _gridStartHour * 60) / 60) * actualHH;
-  if (mins >= _gridStartHour * 60 && mins < _gridEndHour * 60) {
+  const gridMins = mins < _gridStartHour * 60 ? mins + 1440 : mins;
+  const top = ((gridMins - _gridStartHour * 60) / 60) * actualHH;
+  if (gridMins >= _gridStartHour * 60 && gridMins < _gridEndHour * 60) {
     const line = document.createElement('div');
     line.className = 'current-time-line';
     line.style.top = `${top}px`;
     col.appendChild(line);
   }
 }
-
 
 
 const QUICK_ADD_TITLES = {
@@ -1771,8 +1777,8 @@ const QUICK_ADD_TITLES = {
   'mandarin': 'Mandarin Session',
 };
 
-// ─── UNIFIED DRAG AND DROP ────────────────────────────────
-// One handler for all: task-reschedule, whiteboard→grid, quick-add→grid
+// â”€â”€â”€ UNIFIED DRAG AND DROP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// One handler for all: task-reschedule, whiteboardâ†’grid, quick-addâ†’grid
 var _lastTouchDragTime = 0;
 // A pull this long (any direction) before the card lifts, so clicks never drag
 const DRAG_THRESHOLD = 8;
@@ -1853,6 +1859,8 @@ function startDrag(e, source, preset) {
   document.addEventListener('touchmove', onDragMove, { passive: false });
   document.addEventListener('touchend', onDragEnd);
   document.addEventListener('touchcancel', onDragEnd);
+  window.addEventListener('blur', onDragEnd);
+  document.addEventListener('pointercancel', onDragEnd);
 }
 
 // Build the floating preview once the pointer has actually moved
@@ -1936,7 +1944,7 @@ function buildNewTaskGhost(drag, refWidth) {
   return ghost;
 }
 
-// Column under the cursor — re-captures bounds if the grid was re-rendered mid-drag
+// Column under the cursor â€” re-captures bounds if the grid was re-rendered mid-drag
 function matchDayColumn(x) {
   if (!gridDrag) return null;
   let cols = gridDrag.cols || [];
@@ -1969,16 +1977,6 @@ function captureDayColumns() {
   return cols;
 }
 
-function getDragHlColor() {
-  if (gridDrag) {
-    if (gridDrag.type === 'quickadd' && gridDrag.tag) return (TAG_COLORS[gridDrag.tag] || TAG_COLORS.daily).text;
-    if (gridDrag.type === 'reschedule') {
-      const task = getTask(gridDrag.taskId);
-      if (task) return (TAG_COLORS[task.tag] || TAG_COLORS.daily).text;
-    }
-  }
-  return TAG_COLORS.daily.text;
-}
 
 function magneticSnap(date, snap, excludeId) {
   let best = snap, bestDist = 9, hit = false;
@@ -1995,7 +1993,7 @@ function magneticSnap(date, snap, excludeId) {
   return { mins: best, snapped: hit };
 }
 
-// ─── DROP PREVIEW (single card-like ghost in the grid) ────
+// â”€â”€â”€ DROP PREVIEW (single card-like ghost in the grid) â”€â”€â”€â”€
 function showDropPreview(col, spanStart, spanEnd, hlColor, label, snapped) {
   let el = document.getElementById('dropTaskPreview');
   if (!el) {
@@ -2024,7 +2022,7 @@ function removeDropPreview() {
   if (el) el.remove();
 }
 
-// ─── CONFLICT PREVIEW ─────────────────────────────────────
+// â”€â”€â”€ CONFLICT PREVIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function previewConflicts(date, startM, endM, excludeId) {
   $$('.calendar-task.task-conflict').forEach(el => el.classList.remove('task-conflict'));
 
@@ -2108,7 +2106,9 @@ function onDragMove(e) {
 
     // Show live time tooltip
     const dayLabel = new Date(matchedDate + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short' });
-    showDragTooltip(e, snap, durMins, mag.snapped, dayLabel + ' ' + formatCompactTime(toClockStr(spanStart), toClockStr(spanEnd)));
+    showDragTooltip(e, snap, durMins, mag.snapped,
+      dayLabel + ' ' + formatCompactTime(toClockStr(spanStart), toClockStr(spanEnd))
+      + ' Â· ' + fmtDur(spanEnd - spanStart));
   } else {
     gridDrag.dropDate = null;
     gridDrag.dropTime = null;
@@ -2137,7 +2137,7 @@ function showDragTooltip(e, snap, durMins, snapped, fullLabel) {
   if (durMins) {
     const dh = Math.floor(durMins / 60);
     const dm = durMins % 60;
-    text += ` · ${dh}h${dm ? String(dm).padStart(2, '0') : ''}`;
+    text += ` Â· ${dh}h${dm ? String(dm).padStart(2, '0') : ''}`;
   }
   tip.textContent = text;
   }
@@ -2245,7 +2245,7 @@ function onDragEnd() {
   gridDrag = null;
 }
 
-// ─── REPEL: push conflicting tasks down on drop ────────────
+// â”€â”€â”€ REPEL: push conflicting tasks down on drop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function repelConflicts(date, startMins, endMins, excludeId, depth) {
   if (depth > 10) return; // safety: prevent infinite cascade
   const endBoundary = _gridEndHour * 60;
@@ -2271,7 +2271,7 @@ function repelConflicts(date, startMins, endMins, excludeId, depth) {
   }
 }
 
-// ─── REPEAT INSTANCE HELPERS ──────────────────────────────
+// â”€â”€â”€ REPEAT INSTANCE HELPERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function resolveTaskId(id) {
   if (!id || !id.includes('_')) return id;
   const orig = getTask(id);
@@ -2280,7 +2280,7 @@ function resolveTaskId(id) {
   return getTask(origId) ? origId : id;
 }
 
-// ─── RESIZE HANDLERS ───────────────────────────────────────
+// â”€â”€â”€ RESIZE HANDLERS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function onResizeStart(e) {
   e.preventDefault();
   e.stopPropagation();
@@ -2412,7 +2412,7 @@ function showResizeTooltip(clientX, clientY, startM, endM) {
   const dur = Math.max(endM - startM, SNAP_MINUTES);
   const durStr = dur >= 60 ? `${Math.floor(dur / 60)}h${dur % 60 ? ` ${dur % 60}m` : ''}` : `${dur}m`;
 
-  tip.textContent = `${fmtMins(startM)} – ${fmtMins(endM)} (${durStr})`;
+  tip.textContent = `${fmtMins(startM)} â€“ ${fmtMins(endM)} (${durStr})`;
   tip.style.left = `${clientX + 16}px`;
   tip.style.top = `${clientY - 8}px`;
 }
@@ -2422,7 +2422,7 @@ function removeResizeTooltip() {
   if (tip) tip.remove();
 }
 
-// ─── WEEK NAVIGATION ───────────────────────────────────────
+// â”€â”€â”€ WEEK NAVIGATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function goToday() {
   if (currentView === 'month') {
     currentMonthDate = new Date();
@@ -2475,7 +2475,7 @@ function goNext() {
   saveState();
 }
 
-// ─── AUTO-SCROLL ──────────────────────────────────────────
+// â”€â”€â”€ AUTO-SCROLL â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function scrollToCurrentTime() {
   if (state.savedScrollPosition && dom.container && !weekPrefs.didAutoScroll) {
     dom.container.scrollTop = state.savedScrollPosition;
@@ -2498,7 +2498,7 @@ function saveScrollPosition() {
   }, 300);
 }
 
-// ─── KEYBOARD SHORTCUTS ────────────────────────────────────
+// â”€â”€â”€ KEYBOARD SHORTCUTS â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 document.addEventListener('keydown', (e) => {
   if (e.key === 't' && !e.metaKey && !e.ctrlKey && !state.taskModalOpen && !state.settingsDrawerOpen && !state.helpModalOpen && !e.target.closest('input, textarea, select')) { toggleTheme(); }
   if (e.key === 'q' && !e.metaKey && !e.ctrlKey && !state.taskModalOpen && !state.settingsDrawerOpen && !state.helpModalOpen && !e.target.closest('input, textarea, select')) {
@@ -2513,7 +2513,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// ─── EVENT BINDING ─────────────────────────────────────────
+// â”€â”€â”€ EVENT BINDING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function initPrioritySelect() {
   document.querySelectorAll('#prioritySelectGroup .tm-pr').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -2582,9 +2582,6 @@ function bindEvents() {
     }
   });
 
-  // Init pomodoro
-  initPomodoro();
-
   // Quick idea bindings
   // Init priority select + task modal dropdowns
   initPrioritySelect();
@@ -2594,7 +2591,7 @@ function bindEvents() {
 
   initCatAddModal();
 
-  // ─── Add Category modal (mirrors task modal glass card, centered) ──
+  // â”€â”€â”€ Add Category modal (mirrors task modal glass card, centered) â”€â”€
   let _catColor = '#6366f1';
   function catEls() {
     return {
@@ -2757,127 +2754,7 @@ function bindEvents() {
   // Apply access hub customization
   applyAccessHubConfig();
 
-
-  // Schedule-specific menu handlers
-  document.getElementById('menuToday')?.addEventListener('click', function() { closeHubMenu(); goToday(); });
-  document.getElementById('menuNewTask')?.addEventListener('click', function() {
-    closeHubMenu();
-    var now = new Date();
-    openNewTaskModal(formatDate(now), roundToNearest(now.getHours() * 60 + now.getMinutes(), SNAP_MINUTES));
-  });
-
-  // ─── Plus Bubble (schedule-specific) ───────────────
-  const PLUS_BUBBLE_KEY = 'haven-plus-bubble-schedule';
-  const PLUS_DEFAULTS = [
-    { id: 'new-task', label: 'New Task', icon: '+', color: 'var(--accent)' },
-    { id: 'today', label: 'Go to Today', icon: '◎', color: 'var(--text-primary)' },
-    { id: 'pomodoro', label: 'Pomodoro', icon: '◉', color: 'var(--text-primary)' },
-  ];
-
-  function loadPlusConfig() {
-    try { return JSON.parse(localStorage.getItem(PLUS_BUBBLE_KEY)) || PLUS_DEFAULTS; }
-    catch { return PLUS_DEFAULTS; }
-  }
-
-  function savePlusConfig(cfg) {
-    safeSetItem(PLUS_BUBBLE_KEY, JSON.stringify(cfg));
-  }
-
-  function renderPlusPopup() {
-    var list = document.getElementById('menuPlusList');
-    if (!list) return;
-    var cfg = loadPlusConfig();
-    list.innerHTML = '';
-    cfg.forEach(function(a) {
-      if (a.visible === false) return;
-      var btn = document.createElement('button');
-      btn.className = 'plus-action-item';
-      btn.innerHTML = '<span style="width:18px;text-align:center;flex-shrink:0;color:' + (a.color || 'var(--text-primary)') + '">' + a.icon + '</span>' + a.label;
-      btn.addEventListener('click', function() {
-        closeHubMenu();
-        handlePlusAction(a.id);
-      });
-      list.appendChild(btn);
-    });
-  }
-
-  function handlePlusAction(id) {
-    switch (id) {
-      case 'new-task':
-        var now = new Date();
-        openNewTaskModal(formatDate(now), roundToNearest(now.getHours() * 60 + now.getMinutes(), SNAP_MINUTES));
-        break;
-      case 'today':
-        var t = document.getElementById('todayBtn');
-        if (t) t.click();
-        break;
-      case 'pomodoro':
-        var p = document.getElementById('pomodoroCard');
-        if (p) { p.classList.remove('hidden'); p.classList.toggle('collapsed'); }
-        break;
-    }
-  }
-
-  var menuPlus = document.getElementById('menuPlus');
-  var menuPlusPopup = document.getElementById('menuPlusPopup');
-  var plusEditing = false;
-
-  function renderPlusEditMode() {
-    var list = document.getElementById('menuPlusList');
-    if (!list) return;
-    var cfg = loadPlusConfig();
-    list.innerHTML = '';
-    cfg.forEach(function(a, i) {
-      var row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:4px 8px;border-radius:6px;margin-bottom:2px';
-      row.innerHTML =
-        '<label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;font-size:0.8rem">' +
-          '<input type="checkbox" data-plus-idx="' + i + '" ' + (a.visible !== false ? 'checked' : '') + ' style="margin:0">' +
-          '<span>' + a.label + '</span>' +
-        '</label>';
-      row.querySelector('input')?.addEventListener('change', function() {
-        var idx = parseInt(this.dataset.plusIdx);
-        var c = loadPlusConfig();
-        c[idx].visible = this.checked;
-        savePlusConfig(c);
-      });
-      list.appendChild(row);
-    });
-  }
-
-  if (menuPlus && menuPlusPopup) {
-    menuPlus.addEventListener('click', function(e) {
-      e.stopPropagation();
-      plusEditing = false;
-      renderPlusPopup();
-      menuPlusPopup.classList.toggle('hidden');
-    });
-    document.getElementById('menuPlusCustomize')?.addEventListener('click', function(e) {
-      e.stopPropagation();
-      plusEditing = !plusEditing;
-      var lbl = document.getElementById('menuPlusCustLabel');
-      if (plusEditing) {
-        if (lbl) lbl.textContent = 'Done';
-        this.style.opacity = '1';
-        renderPlusEditMode();
-      } else {
-        if (lbl) lbl.textContent = 'Customize';
-        this.style.opacity = '0.6';
-        renderPlusPopup();
-      }
-    });
-    // Close popup on outside click
-    document.addEventListener('click', function(e) {
-      if (!menuPlus.contains(e.target) && !menuPlusPopup.contains(e.target)) {
-        menuPlusPopup.classList.add('hidden');
-        plusEditing = false;
-        var cust = document.getElementById('menuPlusCustomize');
-        var clbl = document.getElementById('menuPlusCustLabel');
-        if (clbl) clbl.textContent = 'Customize';
-        if (cust) cust.style.opacity = '0.6';
-      }
-    });
-  }
+  // Menu Quick Actions were removed; Pomodoro now lives in the floating Focus Timer (shared.js).
 
   // Mobile sidebar (separate from hamburger popup)
   const schSidebar = document.getElementById('hubSidebar');
@@ -2897,226 +2774,7 @@ function bindEvents() {
 }
 
 
-// ─── ACCESS HUB TOGGLE ──────────────────────────────────
-// ─── POMODORO TIMER ────────────────────────────────────────
-let pomodoroInterval = null;
-
-function setPomodoroPreset(mins) {
-  if (!pomodoroState || (pomodoroState && !pomodoroState.isRunning && pomodoroState.elapsedSeconds === 0)) {
-    document.querySelectorAll('.pomodoro-preset').forEach(b => b.classList.remove('active'));
-    document.querySelector(`.pomodoro-preset[data-minutes="${mins}"]`)?.classList.add('active');
-    pomodoroState = createPomodoroSession(null, 'Focus Session', mins);
-    if (!pomodoroState) return;
-    pomodoroState.totalMinutes = mins;
-    savePomodoroState();
-    updatePomodoroDisplay();
-  }
-}
-
-function startPomodoro() {
-  loadPomodoroState();
-  if (!pomodoroState) {
-    // Find a task for this pomodoro
-    const today = formatDate(new Date());
-    const focusTask = state.tasks.find(t => t.date === today && !t.completed && (t.tag === 'daily' || t.title.toLowerCase().includes('focus')));
-    const taskTitle = focusTask ? focusTask.title : 'Deep Work Session';
-    createPomodoroSession(focusTask?.id || null, taskTitle, 25);
-  }
-  if (!pomodoroState) return;
-  
-  if (!pomodoroState.isRunning) {
-    const totalSeconds = pomodoroState.totalMinutes * 60;
-    if (pomodoroState.elapsedSeconds >= totalSeconds) {
-      pomodoroState.elapsedSeconds = 0;
-      pomodoroState.completedCycles = (pomodoroState.completedCycles || 0) + 1;
-    }
-    pomodoroState.isRunning = true;
-    pomodoroState.startedAt = Date.now() - (pomodoroState.elapsedSeconds || 0) * 1000;
-    savePomodoroState();
-    updatePomodoroDisplay();
-    if (pomodoroInterval) clearInterval(pomodoroInterval);
-    pomodoroInterval = setInterval(updatePomodoroDisplay, 1000);
-    document.getElementById('accessMain')?.classList.add('running');
-    const btn = document.getElementById('pomodoroStartBtn');
-    if (btn) btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause`;
-  } else {
-    pausePomodoro();
-  }
-}
-
-function pausePomodoro() {
-  if (!pomodoroState) return;
-  pomodoroState.isRunning = false;
-  if (pomodoroState.startedAt) {
-    pomodoroState.elapsedSeconds = Math.floor((Date.now() - pomodoroState.startedAt) / 1000);
-  }
-  savePomodoroState();
-  if (pomodoroInterval) clearInterval(pomodoroInterval);
-  pomodoroInterval = null;
-  updatePomodoroDisplay();
-  document.getElementById('accessMain')?.classList.remove('running');
-  const btn = document.getElementById('pomodoroStartBtn');
-  if (btn) btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg> Resume`;
-}
-
-function resetPomodoro() {
-  if (pomodoroInterval) clearInterval(pomodoroInterval);
-  pomodoroInterval = null;
-  const mins = pomodoroState?.totalMinutes || 25;
-  pomodoroState = null;
-  savePomodoroState();
-  document.getElementById('pomodoroTime').textContent = `${String(mins).padStart(2, '0')}:00`;
-  const btn = document.getElementById('pomodoroStartBtn');
-  if (btn) btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg> Start`;
-  document.getElementById('pomodoroStatus').textContent = 'Ready to focus';
-  document.getElementById('accessMain')?.classList.remove('running');
-  document.getElementById('pomodoroCard')?.classList.remove('is-running');
-  const icon = document.getElementById('pomodoroPeriodIcon');
-  if (icon) icon.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
-  updateRingProgress(0);
-}
-
-function updatePomodoroDisplay() {
-  if (!pomodoroState) return;
-  if (pomodoroState.isRunning && pomodoroState.startedAt) {
-    pomodoroState.elapsedSeconds = Math.floor((Date.now() - pomodoroState.startedAt) / 1000);
-  }
-  const total = pomodoroState.totalMinutes * 60;
-  const elapsed = pomodoroState.elapsedSeconds || 0;
-  const remaining = Math.max(0, total - elapsed);
-  const mins = Math.floor(remaining / 60);
-  const secs = remaining % 60;
-  document.getElementById('pomodoroTime').textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  
-  // Task name
-  const taskEl = document.getElementById('pomodoroTaskName');
-  if (taskEl) taskEl.textContent = pomodoroState.taskTitle || 'Focus Session';
-  
-  // Progress ring
-  const pct = total > 0 ? (elapsed / total) : 0;
-  updateRingProgress(pct);
-  
-  // Status
-  const statusEl = document.getElementById('pomodoroStatus');
-  if (pomodoroState.isRunning) {
-    statusEl.textContent = pomodoroState.isBreak ? 'Break time' : 'Focusing...';
-  } else if (elapsed > 0 && !pomodoroState.isRunning) {
-    statusEl.textContent = 'Paused';
-  } else {
-    statusEl.textContent = 'Ready to focus';
-  }
-  
-  // Period icon
-  const iconEl = document.getElementById('pomodoroPeriodIcon');
-  if (iconEl) {
-    if (pomodoroState.isBreak) {
-      iconEl.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8h1a4 4 0 010 8h-1"/><path d="M2 8h16v9a4 4 0 01-4 4H6a4 4 0 01-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>`;
-    } else {
-      iconEl.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`;
-    }
-  }
-  
-  // Completion check
-  if (remaining <= 0 && pomodoroState.isRunning) {
-    if (pomodoroState.startedAt) {
-      pomodoroState.elapsedSeconds = Math.floor((Date.now() - pomodoroState.startedAt) / 1000);
-    }
-    pomodoroState.isRunning = false;
-    if (pomodoroInterval) clearInterval(pomodoroInterval);
-    pomodoroInterval = null;
-    pomodoroState.completedCycles = (pomodoroState.completedCycles || 0) + 1;
-    savePomodoroState();
-    updatePomodoroDisplay();
-    document.getElementById('accessMain')?.classList.remove('running');
-    const completeBtn = document.getElementById('pomodoroStartBtn');
-    if (completeBtn) completeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="5 3 19 12 5 21 5 3"/></svg> Start`;
-    document.getElementById('pomodoroStatus').textContent = '● Session complete!';
-    const iconEl2 = document.getElementById('pomodoroPeriodIcon');
-    if (iconEl2) iconEl2.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>`;
-    playPomodoroSound();
-    if (typeof playCompletionChime === 'function') {
-      playCompletionChime('focus');
-    } else if (typeof _sendNotification === 'function') {
-      _sendNotification('\uD83C\uDF89 Pomodoro Complete!', 'Time for a break!', { tag: 'pomodoro', vibratePattern: [200, 100, 200] });
-    } else if ('Notification' in window && Notification.permission === 'granted' && state.notifications !== false) {
-      try { new Notification('\uD83C\uDF89 Pomodoro Complete!', { body: 'Time for a break!' }); if (state.vibrate !== false && navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch(e) {}
-    }
-  }
-}
-
-function updateRingProgress(pct) {
-  const ring = document.getElementById('pomodoroRingFg');
-  if (!ring) return;
-  const circumference = 282.74; // 2 * PI * 45
-  const offset = circumference * (1 - Math.min(Math.max(pct, 0), 1));
-  ring.style.strokeDashoffset = offset;
-}
-
-function playPomodoroSound() {
-  if (typeof playChime === 'function') { playChime(); return; }
-  if (state.soundEnabled === false) return;
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.frequency.value = 880;
-    osc.type = 'sine';
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 0.5);
-  } catch(e) { /* ignore */ }
-}
-
-function openPomodoro() {
-  const card = document.getElementById('pomodoroCard');
-  if (card) {
-    card.classList.toggle('hidden');
-    if (!card.classList.contains('hidden')) loadPomodoroState();
-  }
-}
-
-function initPomodoro() {
-  loadPomodoroState();
-  // Fix stale startedAt on page reload — recalculate from elapsed
-  if (pomodoroState && pomodoroState.isRunning && pomodoroState.startedAt) {
-    pomodoroState.startedAt = Date.now() - (pomodoroState.elapsedSeconds || 0) * 1000;
-    savePomodoroState();
-  }
-  // Pomodoro is opened via the access hub Focus Timer button
-  document.getElementById('pomodoroClose')?.addEventListener('click', () => {
-    document.getElementById('pomodoroCard')?.classList.add('hidden');
-  });
-  document.getElementById('pomodoroStartBtn')?.addEventListener('click', startPomodoro);
-  document.getElementById('pomodoroResetBtn')?.addEventListener('click', resetPomodoro);
-  
-  // Preset buttons
-  document.querySelectorAll('.pomodoro-preset').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const mins = parseInt(btn.dataset.minutes);
-      if (!pomodoroState || (pomodoroState && !pomodoroState.isRunning && pomodoroState.elapsedSeconds === 0)) {
-        setPomodoroPreset(mins);
-      }
-    });
-  });
-  
-  // Restore state
-  if (pomodoroState) {
-    document.querySelector(`.pomodoro-preset[data-minutes="${pomodoroState.totalMinutes}"]`)?.classList.add('active');
-    if (pomodoroState.isRunning) {
-      updatePomodoroDisplay();
-      if (pomodoroInterval) clearInterval(pomodoroInterval);
-      pomodoroInterval = setInterval(updatePomodoroDisplay, 1000);
-      document.getElementById('accessMain')?.classList.add('running');
-      document.getElementById('pomodoroStartBtn').innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> Pause`;
-    }
-    if (pomodoroState.elapsedSeconds > 0 && !pomodoroState.isRunning) updatePomodoroDisplay();
-  }
-}
-
-// ─── SUBCATEGORY BUBBLE ─────────────────────────────────────
+// â”€â”€â”€ SUBCATEGORY BUBBLE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderSubcategoryBarPill(subcatName, tag, col) {
   return `<span class="sch-sc-bar-pill" data-tag="${tag}" data-sc-name="${escapeHtml(subcatName)}" style="--sc-accent:${col.text}">
     <span class="sc-dot"></span>
@@ -3254,7 +2912,7 @@ function closeSubcategoryBubble(e) {
   document.querySelectorAll('.sch-pm-chip').forEach(chip => chip.classList.remove('active'));
 }
 
-// ─── RENDER PILL MANAGER (category chips) ─────────────────
+// â”€â”€â”€ RENDER PILL MANAGER (category chips) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function renderSchTemplates() {
   const container = document.getElementById('pmChips');
   if (!container) return;
@@ -3274,7 +2932,7 @@ function renderSchTemplates() {
   }
   container.innerHTML = html;
 
-  // Chip click — toggle drawer
+  // Chip click â€” toggle drawer
   container.querySelectorAll('.sch-pm-chip').forEach(chip => {
     function activateChip() {
       const tag = chip.dataset.pmTag;
@@ -3338,10 +2996,9 @@ function renderSchTemplates() {
   });
 
 
-
 }
 
-// ─── INITIALIZATION ─────────────────────────────────────────
+// â”€â”€â”€ INITIALIZATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 function initSchedule() {
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initSchedule);
@@ -3383,7 +3040,7 @@ function initSchedule() {
   });
 
 
-  /* ─── Screenshot week (enhanced) ────────────── */
+  /* â”€â”€â”€ Screenshot week (enhanced) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   window.captureWeekScreenshot = function() {
     if (typeof requirePremium === 'function' && !requirePremium('export', { reason: 'Week screenshots are a Premium feature' })) return;
     if (!state || !state.tasks) return;
@@ -3403,7 +3060,7 @@ function initSchedule() {
                  (!document.documentElement.classList.contains('light') &&
                   window.matchMedia('(prefers-color-scheme: dark)').matches);
 
-    // ─── Layout constants ───
+    // â”€â”€â”€ Layout constants â”€â”€â”€
     var HEADER_H = 60;      // app branding header
     var DAY_HDR_H = 52;     // day-of-week header row
     var ROW_H = 38;         // per-hour row
@@ -3467,7 +3124,7 @@ function initSchedule() {
 
     var ox = PAD, oy = PAD;
 
-    // ─── APP HEADER ───
+    // â”€â”€â”€ APP HEADER â”€â”€â”€
     var hdrGrad = ctx.createLinearGradient(0, oy, 0, oy + HEADER_H);
     hdrGrad.addColorStop(0, isDark ? '#111111' : '#ffffff');
     hdrGrad.addColorStop(1, isDark ? '#0a0a0a' : '#f5f2ed');
@@ -3478,12 +3135,12 @@ function initSchedule() {
     ctx.fillStyle = borderColor;
     ctx.fillRect(ox, oy + HEADER_H - 1, innerW, 1);
 
-    // "Havën" logo text
+    // "HavÃ«n" logo text
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = textPrimary;
-    ctx.fillText('Havën', ox + 16, oy + HEADER_H / 2 - 8);
+    ctx.fillText('HavÃ«n', ox + 16, oy + HEADER_H / 2 - 8);
     ctx.font = '400 9px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = textSecondary;
     ctx.fillText('Schedule', ox + 16, oy + HEADER_H / 2 + 10);
@@ -3496,9 +3153,9 @@ function initSchedule() {
     ctx.textBaseline = 'middle';
     ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
     ctx.fillStyle = textPrimary;
-    ctx.fillText(firstDayMonth + ' — ' + lastLabel, ox + innerW - 16, oy + HEADER_H / 2);
+    ctx.fillText(firstDayMonth + ' â€” ' + lastLabel, ox + innerW - 16, oy + HEADER_H / 2);
 
-    // ─── MAIN BACKGROUND ───
+    // â”€â”€â”€ MAIN BACKGROUND â”€â”€â”€
     ctx.fillStyle = bg1;
     ctx.fillRect(ox, oy + HEADER_H, innerW, innerH - HEADER_H);
 
@@ -3508,7 +3165,7 @@ function initSchedule() {
       ctx.fillRect(ox + TIME_W, oy + topH + ri * ROW_H, innerW - TIME_W, ROW_H);
     }
 
-    // ─── HORIZONTAL GRID LINES ───
+    // â”€â”€â”€ HORIZONTAL GRID LINES â”€â”€â”€
     ctx.strokeStyle = gridLineColor;
     ctx.lineWidth = 0.5;
     for (var i = 0; i <= totalHours; i++) {
@@ -3519,7 +3176,7 @@ function initSchedule() {
       ctx.stroke();
     }
 
-    // ─── VERTICAL GRID LINES ───
+    // â”€â”€â”€ VERTICAL GRID LINES â”€â”€â”€
     for (var j = 0; j <= colCount; j++) {
       var x = ox + TIME_W + j * COL_W;
       ctx.beginPath();
@@ -3528,7 +3185,7 @@ function initSchedule() {
       ctx.stroke();
     }
 
-    // ─── DAY HEADERS ───
+    // â”€â”€â”€ DAY HEADERS â”€â”€â”€
     for (var k = 0; k < visibleDays.length; k++) {
       var d = visibleDays[k];
       var ds = formatDate(d);
@@ -3585,7 +3242,7 @@ function initSchedule() {
       }
     }
 
-    // ─── TIME AXIS ───
+    // â”€â”€â”€ TIME AXIS â”€â”€â”€
     ctx.fillStyle = isDark ? '#222' : '#f0ece6';
     ctx.fillRect(ox, oy + HEADER_H, TIME_W, innerH - HEADER_H);
 
@@ -3602,7 +3259,7 @@ function initSchedule() {
       ctx.fillText(disp + ' ' + ampm, ox + TIME_W - 8, oy + topH + hh * ROW_H + ROW_H / 2);
     }
 
-    // ─── CURRENT TIME LINE ───
+    // â”€â”€â”€ CURRENT TIME LINE â”€â”€â”€
     if (currentMins >= startH * 60 && currentMins < (startH + totalHours) * 60) {
       var lineY = oy + topH + ((currentMins - startH * 60) / 60) * ROW_H;
       ctx.strokeStyle = '#ef4444';
@@ -3618,7 +3275,7 @@ function initSchedule() {
       ctx.fill();
     }
 
-    // ─── TASKS ───
+    // â”€â”€â”€ TASKS â”€â”€â”€
     var ds = formatDate(weekStart);
     var de = formatDate(addDays(weekStart, 7));
     var weekTasks = [];
@@ -3768,7 +3425,7 @@ function initSchedule() {
       ctx.globalAlpha = 1;
     }
 
-    // ─── FOOTER: Task count summary ───
+    // â”€â”€â”€ FOOTER: Task count summary â”€â”€â”€
     var total = weekTasks.length;
     var completed = weekTasks.filter(function(t) { return t.completed; }).length;
     var footerY = oy + innerH - 2;
@@ -3780,7 +3437,7 @@ function initSchedule() {
     if (completed > 0) footerText += ' \u00B7 ' + completed + ' completed';
     ctx.fillText(footerText, ox + innerW - 16, footerY - 4);
 
-    // ─── EXPORT ───
+    // â”€â”€â”€ EXPORT â”€â”€â”€
     ctx.restore(); // remove clip
 
     c.toBlob(function(blob) {
@@ -3826,7 +3483,7 @@ function initSchedule() {
     return fmt(start) + ' \u2013 ' + fmt(end);
   }
 
-  /* ─── Copy week to next week ──────────────── */
+  /* â”€â”€â”€ Copy week to next week â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
   window.copyWeekToNext = function() {
     if (typeof requirePremium === 'function' && !requirePremium('export', { reason: 'Copying a week is a Premium feature' })) return;
     if (typeof showToast !== 'function') return;
@@ -3841,7 +3498,7 @@ function initSchedule() {
     if (!weekTasks.length) { showToast('No uncompleted tasks this week', 'info', 2000); return; }
     var copied = 0;
     weekTasks.forEach(function(t) {
-      var oldDate = new Date(t.date);
+      var oldDate = new Date(t.date + 'T12:00:00');
       var newDate = addDays(oldDate, 7);
       createTask({
         title: t.title,
