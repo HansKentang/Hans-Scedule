@@ -3672,7 +3672,7 @@ function renderHubBento() {
             + '<button class="w-play' + (pRunning ? ' is-running' : '') + '" data-pomo-action="toggle" data-pomo-uid="' + _puid + '" aria-label="' + (pRunning ? 'Pause' : 'Start') + '">' + (pRunning ? PAUSE_SVG : PLAY_SVG) + '<span>' + (pRunning ? 'Pause' : 'Start') + '</span></button>'
             + '<button class="w-ico" data-pomo-action="reset" data-pomo-uid="' + _puid + '" title="Reset this session" aria-label="Reset this session">' + RESET_SVG + '</button>'
             + '<button class="w-ico" data-pomo-action="skip" data-pomo-uid="' + _puid + '" title="Skip to the next phase" aria-label="Skip to the next phase">' + SKIP_SVG + '</button>'
-            + '<button class="w-ico fp-widget-popout" data-fp-popout="1" title="Pop out to an always-on-top timer" aria-label="Pop out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>'
+            + '<button class="w-ico fp-widget-popout" data-fp-popout="' + _puid + '" title="Pop out to an always-on-top timer" aria-label="Pop out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg></button>'
             + '</div>';
         };
         var _pomoWrap = function(cls, inner, style) {
@@ -5894,80 +5894,22 @@ function renderHubBento() {
       }
       var pomoToggle = e.target.closest('[data-pomo-action="toggle"]');
       if (pomoToggle) {
-        var puid = pomoToggle.dataset.pomoUid;
-        var ps = _pomodoroState[puid];
-        if (!ps) return;
-        if (ps.running) {
-          var elapsed = (Date.now() - ps.startTs) / 1000;
-          ps.remaining = Math.max(0, ps.remaining - elapsed);
-          ps.startTs = null;
-          ps.running = false;
-          _pomoClearTickIfIdle();
-        } else {
-          if (ps.remaining <= 0) {
-            ps.remaining = ps.total;
-          }
-          ps.startTs = Date.now();
-          ps.running = true;
-          if (!_pomodoroState._tick) {
-            _pomodoroState._tick = setInterval(function() {
-              Object.keys(_pomodoroState).forEach(function(k) {
-                if (k === '_tick') return;
-                var ps2 = _pomodoroState[k];
-                if (!ps2.running || !ps2.startTs) return;
-                var now = Date.now();
-                var elapsed = now - ps2.startTs;
-                ps2.startTs = now;
-                ps2.remaining = Math.max(0, ps2.remaining - elapsed / 1000);
-                if (ps2.remaining <= 0) {
-                  ps2.running = false;
-                  ps2.startTs = null;
-                  ps2.remaining = 0;                  _playPomoAlert('focus');
-                  _advancePomoPhase(k);
-                }
-                _renderPomo(k);
-              });
-              _savePomoStates();
-            }, 200);
-          }
-        }
-        _renderPomo(puid);
+        _pomoToggle(pomoToggle.dataset.pomoUid);
         return;
       }
       var pomoReset = e.target.closest('[data-pomo-action="reset"]');
       if (pomoReset) {
-        var puidR = pomoReset.dataset.pomoUid;
-        var psR = _pomodoroState[puidR];
-        if (psR) {
-          psR.running = false;
-          psR.startTs = null;
-          psR.phase = 'focus';
-          psR.total = 1500;
-          psR.remaining = 1500;
-          psR.cycle = 0;
-        }
-        _pomoClearTickIfIdle();
-        _renderPomo(puidR);
-        _savePomoStates();
+        _pomoReset(pomoReset.dataset.pomoUid);
         return;
       }
       var pomoSkip = e.target.closest('[data-pomo-action="skip"]');
       if (pomoSkip) {
-        var puid2 = pomoSkip.dataset.pomoUid;
-        var ps2 = _pomodoroState[puid2];
-        if (ps2) {
-          ps2.running = false;
-          ps2.startTs = null;
-          _advancePomoPhase(puid2);
-        }
-        _pomoClearTickIfIdle();
-        _renderPomo(puid2);
-        _savePomoStates();
+        _pomoSkip(pomoSkip.dataset.pomoUid);
         return;
       }
       var fpPopoutBtn = e.target.closest('[data-fp-popout]');
       if (fpPopoutBtn) {
-        if (typeof fpPopOut === 'function') fpPopOut();
+        if (typeof fpPopOut === 'function') fpPopOut(fpPopoutBtn.getAttribute('data-fp-popout'));
         return;
       }
       var ssLogBtn = e.target.closest('[data-ss-log]');
@@ -11765,6 +11707,111 @@ function _advancePomoPhase(uid) {
   s.remaining = s.total;
   s.startTs = null;
 }
+/* ── pomodoro actions ──────────────────────────────────────────
+   One implementation for every entry point: the widget's buttons, the
+   pop-out window and window.HavenPomo. The tick used to be created in two
+   places (this click handler and _loadPomoStates); it now lives in
+   _pomoEnsureTick, so a second caller cannot start a second interval. */
+function _pomoEnsureTick() {
+  if (_pomodoroState._tick) return;
+  _pomodoroState._tick = setInterval(function() {
+    Object.keys(_pomodoroState).forEach(function(k) {
+      if (k === '_tick') return;
+      var ps = _pomodoroState[k];
+      if (!ps || !ps.running || !ps.startTs) return;
+      var now = Date.now();
+      ps.remaining = Math.max(0, ps.remaining - (now - ps.startTs) / 1000);
+      ps.startTs = now;
+      if (ps.remaining <= 0) {
+        ps.running = false;
+        ps.startTs = null;
+        ps.remaining = 0;
+        _playPomoAlert('focus');
+        _advancePomoPhase(k);
+      }
+      _renderPomo(k);
+    });
+    _pomoClearTickIfIdle();
+    _savePomoStates();
+  }, 200);
+}
+function _pomoToggle(uid) {
+  var ps = _pomodoroState[uid];
+  if (!ps) return;
+  if (ps.running) {
+    ps.remaining = Math.max(0, ps.remaining - (Date.now() - ps.startTs) / 1000);
+    ps.startTs = null;
+    ps.running = false;
+    _pomoClearTickIfIdle();
+  } else {
+    if (ps.remaining <= 0) ps.remaining = ps.total;
+    ps.startTs = Date.now();
+    ps.running = true;
+    _pomoEnsureTick();
+  }
+  _renderPomo(uid);
+  _savePomoStates();
+}
+function _pomoReset(uid) {
+  var ps = _pomodoroState[uid];
+  if (ps) {
+    ps.running = false;
+    ps.startTs = null;
+    ps.phase = 'focus';
+    ps.total = 1500;
+    ps.remaining = 1500;
+    ps.cycle = 0;
+  }
+  _pomoClearTickIfIdle();
+  _renderPomo(uid);
+  _savePomoStates();
+}
+function _pomoSkip(uid) {
+  var ps = _pomodoroState[uid];
+  if (ps) {
+    ps.running = false;
+    ps.startTs = null;
+    _advancePomoPhase(uid);
+  }
+  _pomoClearTickIfIdle();
+  _renderPomo(uid);
+  _savePomoStates();
+}
+/* The pop-out window (js/shared.js, fpPopOut) is a view over these sessions,
+   not a second timer: it reads this snapshot and calls these actions, so the
+   bubble and the window can never drift apart. */
+window.HavenPomo = {
+  styles: POMO_STYLE_LIST.slice(),
+  has: function(uid) { return !!(uid && _pomodoroState[uid] && _pomodoroState[uid].total); },
+  first: function() {
+    for (var k in _pomodoroState) {
+      if (k !== '_tick' && _pomodoroState[k] && _pomodoroState[k].total) return k;
+    }
+    return null;
+  },
+  snapshot: function(uid) {
+    var s = _pomodoroState[uid];
+    if (!s) return null;
+    return {
+      phase: s.phase,
+      remaining: s.remaining,
+      total: s.total,
+      running: !!s.running,
+      cycle: s.cycle || 0,
+      style: _getPomoStyle(uid),
+      accent: (typeof hubContent !== 'undefined' && hubContent && hubContent.bubbleColors && hubContent.bubbleColors[uid]) || ''
+    };
+  },
+  toggle: function(uid) { _pomoToggle(uid); },
+  reset: function(uid) { _pomoReset(uid); },
+  skip: function(uid) { _pomoSkip(uid); },
+  setStyle: function(uid, style) {
+    if (POMO_STYLE_LIST.indexOf(style) < 0) return;
+    _setPomoStyle(uid, style);
+    if (typeof renderHubBento === 'function') renderHubBento();
+  },
+  styleOf: function(uid) { return _getPomoStyle(uid); }
+};
 function _fmtTime(seconds) {
   seconds = Math.max(0, Math.floor(seconds));
   var h = Math.floor(seconds / 3600);
@@ -11971,35 +12018,10 @@ function _loadPomoStates() {
       var anyRunning = false;
       for (var k in _pomodoroState) {
         if (k !== '_tick' && _pomodoroState[k].running) { anyRunning = true; break; }
-      }      if (anyRunning && !_pomodoroState._tick) {
-        _pomodoroState._tick = setInterval(function() {
-          Object.keys(_pomodoroState).forEach(function(k) {
-            if (k === '_tick') return;
-            var ps = _pomodoroState[k];
-            if (!ps.running || !ps.startTs) return;
-            var now = Date.now();
-            var elapsed = now - ps.startTs;
-            ps.startTs = now;
-            ps.remaining = Math.max(0, ps.remaining - elapsed / 1000);
-            if (ps.remaining <= 0) {
-              ps.running = false;
-              ps.startTs = null;
-              ps.remaining = 0;
-              _playPomoAlert();
-              _advancePomoPhase(k);
-            }
-            _renderPomo(k);
-          });
-          /* When the last phase completes nothing is running any more, but
-             this interval kept firing (and _savePomoStates kept writing) for
-             the rest of the session. Release it as soon as nothing needs it. */
-          var anyPomoRunning = Object.keys(_pomodoroState).some(function(k) {
-            return k !== '_tick' && _pomodoroState[k] && _pomodoroState[k].running;
-          });
-          if (!anyPomoRunning && typeof _pomoClearTickIfIdle === 'function') _pomoClearTickIfIdle();
-          _savePomoStates();
-        }, 200);
-}
+      }
+      /* the tick itself lives in _pomoEnsureTick — it used to be duplicated
+         here, which meant two live intervals if both paths ever ran */
+      if (anyRunning) _pomoEnsureTick();
     }
   } catch(e) {}
 }

@@ -11050,12 +11050,10 @@ function _fpFmt(sec) {
   return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
 }
 
-var FP_FOCUS_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>';
 var FP_PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:14px;height:14px"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
 var FP_PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none" style="width:14px;height:14px"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
 var FP_RESET_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
 var FP_SKIP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>';
-var FP_POP_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 var FP_CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
 function _fpInjectFooterBtn() {
@@ -11068,7 +11066,8 @@ function _fpInjectFooterBtn() {
   btn.className = 'btn btn-ghost fp-footer-btn';
   btn.title = 'Open the always-on-top Focus timer';
   btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Focus</span>';
-  btn.addEventListener('click', fpPopOut);
+  /* not a bare reference: the handler would receive the click event as `uid` */
+  btn.addEventListener('click', function() { fpPopOut(); });
   var sync = bar.querySelector('.sync-dot, #syncStatusDot');
   if (sync) bar.insertBefore(btn, sync); else bar.appendChild(btn);
 }
@@ -11132,153 +11131,453 @@ function fpSkipPhase() {
   if (typeof playChime === 'function') try { playChime(); } catch (e) {}
 }
 
-var FP_PIP_HTML = [
-  '<div class="fp-pip-card" id="fpPipCard" role="dialog" aria-label="Focus timer">',
-    '<div class="fp-pip-head">',
-      '<span class="fp-pip-head-ic">' + FP_FOCUS_ICON + '</span>',
-      '<span class="fp-pip-title">Focus</span>',
-      '<button class="fp-pip-icon" id="fpPipClose" title="Close pop-out">' + FP_CLOSE_ICON + '</button>',
-    '</div>',
-    '<div class="fp-pip-body">',
-      '<div class="fp-pip-ring-wrap">',
-        '<svg class="fp-pip-ring" viewBox="0 0 100 100" aria-hidden="true">',
-          '<circle class="fp-pip-ring-bg" cx="50" cy="50" r="45"/>',
-          '<circle class="fp-pip-ring-fill" id="fpPipRingFill" cx="50" cy="50" r="45"/>',
-        '</svg>',
-        '<div class="fp-pip-inner">',
-          '<div class="fp-pip-phase" id="fpPipPhase">Focus</div>',
-          '<div class="fp-pip-time" id="fpPipTime">25:00</div>',
-          '<div class="fp-pip-dots" id="fpPipDots"><span class="fp-pip-dot"></span><span class="fp-pip-dot"></span><span class="fp-pip-dot"></span><span class="fp-pip-dot"></span></div>',
-        '</div>',
-      '</div>',
-      '<div class="fp-pip-presets" id="fpPipPresets">',
-        '<button class="fp-pip-preset" data-mins="5">5</button>',
-        '<button class="fp-pip-preset" data-mins="10">10</button>',
-        '<button class="fp-pip-preset active" data-mins="25">25</button>',
-        '<button class="fp-pip-preset" data-mins="50">50</button>',
-      '</div>',
-    '</div>',
-    '<div class="fp-pip-foot">',
-      '<button class="fp-pip-main" id="fpPipStart" aria-label="Start or pause focus timer">Start</button>',
-      '<button class="fp-pip-icon fp-pip-reset" id="fpPipReset" title="Reset session">' + FP_RESET_ICON + '</button>',
-      '<button class="fp-pip-icon fp-pip-skip" id="fpPipSkip" title="Skip to the next phase">' + FP_SKIP_ICON + '</button>',
-    '</div>',
-    '<div class="fp-pip-status" id="fpPipStatus">Ready to focus</div>',
-  '</div>'
-].join('');
+/* ── THE POP-OUT WINDOW ─────────────────────────────────────────────────────
+   It is the pomodoro widget, in its own always-on-top window — not a second
+   timer. Opened from the widget it drives that widget's session through
+   window.HavenPomo (js/hub-visuals.js), so pausing here pauses there and the
+   six designs are the same six. The markup reuses the widget's own class
+   names (.pomo-widget / .pw-*) and the pop-out links the app stylesheet, so a
+   design change in css/style.css lands here instead of drifting into a copy.
 
-var FP_PIP_CSS = [
-  '*{box-sizing:border-box;}',
-  'html,body{margin:0;padding:0;}',
-  '.fp-pip-page{display:flex;align-items:center;justify-content:center;width:100vw;height:100vh;font-family:ui-sans-serif,system-ui,sans-serif;}',
-  'html.light .fp-pip-page{background:#f5f5f2;color:#1c1b1b;}',
-  'html:not(.light) .fp-pip-page{background:#111111;color:#e8e6e3;}',
-  '.fp-pip-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;width:100%;height:100%;box-sizing:border-box;padding:14px;border-radius:16px;}',
-  'html.light .fp-pip-card{background:#ffffff;border:1px solid rgba(0,0,0,0.1);}',
-  'html:not(.light) .fp-pip-card{background:#1a1a1a;border:1px solid rgba(255,255,255,0.08);}',
-  '.fp-pip-head{display:flex;align-items:center;gap:8px;}',
-  '.fp-pip-head-ic{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:#8ab4a8;opacity:0.8;}',
-  '.fp-pip-title{flex:1;font-size:0.7rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;opacity:0.7;}',
-  '.fp-pip-icon{width:28px;height:28px;border:none;border-radius:8px;background:transparent;color:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0.8;}',
-  '.fp-pip-icon:hover{background:rgba(128,128,128,0.25);opacity:1;}',
-  '.fp-pip-body{display:flex;align-items:center;gap:12px;justify-content:center;}',
-  '.fp-pip-ring-wrap{position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0;}',
-  '.fp-pip-ring{width:104px;height:104px;transform:rotate(-90deg);}',
-  '.fp-pip-ring-bg,.fp-pip-ring-fill{fill:none;stroke-width:9;stroke-linecap:round;}',
-  '.fp-pip-ring-bg{stroke:rgba(128,128,128,0.25);}',
-  '.fp-pip-ring-fill{stroke:#8ab4a8;stroke-dasharray:282.74;stroke-dashoffset:0;transition:stroke-dashoffset 0.5s ease;}',
-  'html.light .fp-pip-ring-fill{stroke:#2d5a52;}',
-  '.fp-pip-inner{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px;}',
-  '.fp-pip-phase{font-size:0.5rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;opacity:0.6;}',
-  '.fp-pip-time{font-size:1.45rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-0.02em;line-height:1;}',
-  '.fp-pip-dots{display:flex;gap:3px;margin-top:3px;}',
-  '.fp-pip-dot{width:5px;height:5px;border-radius:50%;background:rgba(128,128,128,0.25);}',
-  '.fp-pip-dot.on{background:#8ab4a8;}',
-  'html.light .fp-pip-dot.on{background:#2d5a52;}',
-  '.fp-pip-presets{display:flex;flex-direction:column;gap:4px;flex:1;min-width:52px;}',
-  '.fp-pip-preset{border:1px solid rgba(128,128,128,0.35);background:transparent;color:inherit;border-radius:8px;padding:5px 10px;font-size:0.72rem;font-weight:600;cursor:pointer;text-align:center;font-family:inherit;}',
-  '.fp-pip-preset:hover{background:rgba(128,128,128,0.1);}',
-  '.fp-pip-preset.active{background:#1c1b1b;border-color:#1c1b1b;color:#f5f5f2;font-weight:700;}',
-  'html:not(.light) .fp-pip-preset.active{background:#e8e6e3;border-color:#e8e6e3;color:#111111;}',
-  '.fp-pip-foot{display:flex;align-items:center;gap:8px;}',
-  '.fp-pip-main{flex:1;height:34px;border:none;border-radius:10px;background:#1c1b1b;color:#f5f5f2;font-size:0.76rem;font-weight:700;letter-spacing:0.03em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}',
-  'html:not(.light) .fp-pip-main{background:#e8e6e3;color:#111111;}',
-  '.fp-pip-main:active{transform:scale(0.98);}',
-  '.fp-pip-reset,.fp-pip-skip{width:34px;height:34px;}',
-  '.fp-pip-status{min-height:1em;font-size:0.62rem;text-align:center;opacity:0.65;letter-spacing:0.02em;}'
-].join('\n');
+   Two things are deliberately NOT shared:
+     · the composition — a bubble is ~246x106, this canvas is ~272x250, so the
+       two row-based designs (ring, disc) restack. FP_PIP_CSS owns that.
+     · the fallback — on a page without the hub (the footer Focus button on
+       schedule/progress/…) there is no widget to drive, so it keeps its own
+       stored session. Same window, same six designs, different source. */
 
-function fpPiPRender(pipDoc) {
-  var fresh = _fpNormalize(_fpReadRaw());
-  _fpState = fresh;
-  if (_fpState.isRunning && _fpState.startedAt) {
-    var elapsed = Math.floor((Date.now() - _fpState.startedAt) / 1000);
-    if (elapsed >= fpTotalSeconds()) {
-      fpAdvancePhase();
-      _fpState = _fpNormalize(_fpReadRaw());
+var FP_PIP_STYLES = ['ring', 'cycle', 'digits', 'adhd', 'bar', 'calm']; /* mirrors POMO_STYLE_LIST */
+var FP_PIP_STYLE_NAMES = { ring: 'Ring', cycle: 'Cycle', digits: 'Digits', adhd: 'Disc', bar: 'Bar', calm: 'Calm' };
+var FP_PIP_LEN_STEPS = [5, 10, 25, 50];
+var FP_PIP_STYLE_KEY = 'haven-focus-style';
+var _fpPipUid = null;
+var _fpPipSig = '';
+var _fpPipTrayOpen = false;
+
+var FP_PALETTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.5" fill="currentColor" stroke="none"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.5" fill="currentColor" stroke="none"/></svg>';
+
+/* one glyph per design so the tray reads at a glance, not by label alone */
+var FP_PIP_GLYPHS = {
+  ring: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="8" cy="8" r="5.4"/><path d="M8 8V4.4"/></svg>',
+  cycle: '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="3.6" cy="8" r="1.7"/><circle cx="8" cy="8" r="1.7"/><circle cx="12.4" cy="8" r="1.7"/></svg>',
+  digits: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5.4 4.4v7.2M10.6 4.4v7.2"/></svg>',
+  adhd: '<svg viewBox="0 0 16 16"><path d="M8 8V2.6A5.4 5.4 0 1 1 2.6 8Z" fill="currentColor"/></svg>',
+  bar: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="5.6" width="12" height="1.8" rx="0.9" opacity="0.28"/><rect x="2" y="5.6" width="7.5" height="1.8" rx="0.9"/><rect x="2" y="9.4" width="4.5" height="1.4" rx="0.7" opacity="0.45"/></svg>',
+  calm: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 8h10"/></svg>'
+};
+
+function _fpPipPhaseLabel(phase) {
+  if (phase === 'long') return 'Long Break';
+  if (phase === 'short') return 'Short Break';
+  return 'Focus';
+}
+/* geometry helpers mirrored from hub-visuals.js (_adhdSectorPath /
+   _adhdUrgencyColor). Copied rather than shared because the footer Focus
+   button has to work on pages where hub-visuals.js is not loaded. */
+function _fpPipSector(cx, cy, r, startDeg, sweepDeg) {
+  var sweep = Math.max(0, Math.min(360, sweepDeg));
+  if (sweep >= 359.99) return 'M' + cx + ' ' + (cy - r) + ' A' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy + r) + ' A' + r + ' ' + r + ' 0 1 1 ' + cx + ' ' + (cy - r) + ' Z';
+  if (sweep <= 0.01) return '';
+  var s = (startDeg - 90) * Math.PI / 180;
+  var e = (startDeg + sweep - 90) * Math.PI / 180;
+  var x1 = (cx + r * Math.cos(s)).toFixed(2), y1 = (cy + r * Math.sin(s)).toFixed(2);
+  var x2 = (cx + r * Math.cos(e)).toFixed(2), y2 = (cy + r * Math.sin(e)).toFixed(2);
+  return 'M' + cx + ' ' + cy + ' L' + x1 + ' ' + y1 + ' A' + r + ' ' + r + ' 0 ' + (sweep > 180 ? 1 : 0) + ' 1 ' + x2 + ' ' + y2 + ' Z';
+}
+function _fpPipUrgency(frac) {
+  if (frac == null || !isFinite(frac)) return '#6366f1';
+  if (frac >= 0.5) return '#10b981';
+  if (frac >= 0.25) return '#eab308';
+  if (frac >= 0.1) return '#f97316';
+  return '#ef4444';
+}
+
+function _fpPipLocalStyle() {
+  var v = '';
+  try { v = localStorage.getItem(FP_PIP_STYLE_KEY) || ''; } catch (e) {}
+  return FP_PIP_STYLES.indexOf(v) !== -1 ? v : 'ring';
+}
+function _fpPipSetStyle(style) {
+  if (FP_PIP_STYLES.indexOf(style) < 0) return;
+  if (_fpPipUid && window.HavenPomo && window.HavenPomo.has(_fpPipUid)) {
+    window.HavenPomo.setStyle(_fpPipUid, style);
+    return;
+  }
+  try { localStorage.setItem(FP_PIP_STYLE_KEY, style); } catch (e) {}
+}
+function _fpPipSetLength(mins) {
+  if (!mins || _fpPipUid) return;
+  var cur = _fpNormalize(_fpReadRaw());
+  if (cur.isRunning || (cur.elapsedSeconds || 0) > 0) return;
+  var s = _fpDefaults();
+  s.totalMinutes = mins;
+  _fpSave(s);
+}
+
+/* The single source of truth for what the window shows: the widget's live
+   session when it is bound, this window's own stored session otherwise. */
+function _fpPipSnap() {
+  if (_fpPipUid && window.HavenPomo && typeof window.HavenPomo.has === 'function' && window.HavenPomo.has(_fpPipUid)) {
+    var b = window.HavenPomo.snapshot(_fpPipUid);
+    if (b) {
+      b.bound = true;
+      if (FP_PIP_STYLES.indexOf(b.style) < 0) b.style = 'ring';
+      return b;
     }
   }
-  var total = fpTotalSeconds();
-  var elapsedP = fpElapsed();
-  var remaining = Math.max(0, total - elapsedP);
-  var timeEl = pipDoc.getElementById('fpPipTime');
-  var phaseEl = pipDoc.getElementById('fpPipPhase');
-  var ring = pipDoc.getElementById('fpPipRingFill');
-  var startBtn = pipDoc.getElementById('fpPipStart');
-  var dotEl = pipDoc.getElementById('fpPipDots');
-  var statusEl = pipDoc.getElementById('fpPipStatus');
-  if (timeEl) timeEl.textContent = _fpFmt(remaining);
-  if (phaseEl) phaseEl.textContent = _fpState.phase === 'break' ? 'Break' : 'Focus';
-  if (ring) {
-    var pct = total > 0 ? Math.min(1, elapsedP / total) : 0;
-    ring.style.strokeDashoffset = String(FP_RING * (1 - pct));
+  var st = _fpNormalize(_fpReadRaw());
+  if (st.isRunning && st.startedAt) {
+    var tot0 = (st.phase === 'break' ? st.breakMinutes : st.totalMinutes) * 60;
+    if (Math.floor((Date.now() - st.startedAt) / 1000) >= tot0) {
+      fpAdvancePhase();
+      st = _fpNormalize(_fpReadRaw());
+    }
   }
-  if (startBtn) startBtn.innerHTML = _fpState.isRunning ? FP_PAUSE_ICON + ' Pause' : FP_PLAY_ICON + ' Start';
-  if (dotEl) {
-    var n = (_fpState.completedCycles || 0) % FP_FOCUS_BEFORE_LONG;
-    var html = '';
-    for (var i = 0; i < FP_FOCUS_BEFORE_LONG; i++) html += '<span class="fp-pip-dot' + (i < n ? ' on' : '') + '"></span>';
-    dotEl.innerHTML = html;
+  _fpState = st;
+  var isBreak = st.phase === 'break';
+  var total = Math.max(1, (isBreak ? st.breakMinutes : st.totalMinutes) * 60);
+  var elapsed = st.isRunning && st.startedAt
+    ? Math.floor((Date.now() - st.startedAt) / 1000)
+    : Math.floor(st.elapsedSeconds || 0);
+  return {
+    bound: false,
+    phase: isBreak ? (st.breakMinutes >= FP_BREAK_LONG ? 'long' : 'short') : 'focus',
+    total: total,
+    remaining: Math.max(0, total - elapsed),
+    running: !!st.isRunning,
+    cycle: st.completedCycles || 0,
+    style: _fpPipLocalStyle(),
+    accent: ''
+  };
+}
+
+function _fpPipShell() {
+  var chips = '', lens = '';
+  for (var i = 0; i < FP_PIP_STYLES.length; i++) {
+    var s = FP_PIP_STYLES[i];
+    chips += '<button class="fp-pip-chip" type="button" data-pip-style="' + s + '">'
+      + (FP_PIP_GLYPHS[s] || '') + '<span>' + FP_PIP_STYLE_NAMES[s] + '</span></button>';
   }
-  if (statusEl) {
-    if (_fpState.isRunning) statusEl.textContent = _fpState.phase === 'break' ? 'Break in progress' : 'Focusing � good luck';
-    else if (elapsedP > 0) statusEl.textContent = 'Paused';
-    else statusEl.textContent = _fpState.phase === 'break' ? 'Break ready' : 'Ready to focus';
+  for (var j = 0; j < FP_PIP_LEN_STEPS.length; j++) {
+    lens += '<button class="fp-pip-chip" type="button" data-pip-len="' + FP_PIP_LEN_STEPS[j] + '"><span>' + FP_PIP_LEN_STEPS[j] + 'm</span></button>';
   }
-  var presets = pipDoc.querySelectorAll('.fp-pip-preset');
-  presets.forEach(function(b) {
-    b.classList.toggle('active', _fpNum(b.dataset.mins, 0) === _fpState.totalMinutes && _fpState.phase === 'focus');
+  return '<div class="fp-pip-card" id="fpPipCard">'
+    + '<div class="fp-pip-head">'
+    +   '<span class="fp-pip-name">Pomodoro</span>'
+    +   '<span class="fp-pip-count" id="fpPipCount"></span>'
+    +   '<span class="fp-pip-spacer"></span>'
+    +   '<button class="fp-pip-ico" type="button" id="fpPipStyleBtn" title="Change style" aria-label="Change style" aria-expanded="false">' + FP_PALETTE_ICON + '</button>'
+    +   '<button class="fp-pip-ico" type="button" id="fpPipClose" title="Close" aria-label="Close window">' + FP_CLOSE_ICON + '</button>'
+    + '</div>'
+    + '<div class="fp-pip-stage" id="fpPipStage"></div>'
+    + '<div class="fp-pip-tray" id="fpPipTray">'
+    +   '<div class="fp-pip-chips">' + chips + '</div>'
+    +   '<div class="fp-pip-chips fp-pip-len" id="fpPipLen">' + lens + '</div>'
+    + '</div>'
+    + '</div>';
+}
+
+/* The widget's six bodies, unchanged in structure — every element keeps the
+   class the widget gives it, because that is what makes style.css apply. */
+function _fpPipBody(snap, style, ringD, discD) {
+  var pct = snap.total > 0 ? Math.min(1, Math.max(0, (snap.total - snap.remaining) / snap.total)) : 0;
+  var label = _fpPipPhaseLabel(snap.phase);
+  var cyc = snap.cycle | 0;
+  var done = (snap.phase !== 'focus' && cyc % 4 === 0 && cyc > 0) ? 4 : cyc % 4;
+  var dots = '';
+  for (var i = 0; i < 4; i++) dots += '<span class="pomo-dot' + (i < done ? ' pomo-dot-on' : '') + '"></span>';
+  var time = _fpFmt(snap.remaining);
+  var ctl = '<div class="w-act">'
+    + '<button class="w-play' + (snap.running ? ' is-running' : '') + '" type="button" data-pip-action="toggle" aria-label="' + (snap.running ? 'Pause' : 'Start') + '">'
+    + (snap.running ? FP_PAUSE_ICON : FP_PLAY_ICON) + '<span>' + (snap.running ? 'Pause' : 'Start') + '</span></button>'
+    + '<button class="w-ico" type="button" data-pip-action="reset" title="Reset this session" aria-label="Reset this session">' + FP_RESET_ICON + '</button>'
+    + '<button class="w-ico" type="button" data-pip-action="skip" title="Skip to the next phase" aria-label="Skip to the next phase">' + FP_SKIP_ICON + '</button>'
+    + '</div>';
+
+  if (style === 'cycle') {
+    return '<div class="pomo-widget pw-cycle">'
+      + '<div class="pw-cycle-pips">' + dots + '</div>'
+      + '<div class="pw-cycle-time pomo-time">' + time + '</div>'
+      + '<div class="pw-cycle-phase pomo-phase">' + label + '</div>'
+      + ctl + '</div>';
+  }
+  if (style === 'digits') {
+    return '<div class="pomo-widget pw-digits">'
+      + '<div class="pw-digits-top"><span class="pw-digits-phase">' + label + ' \u00b7 session ' + (cyc + 1) + '</span>'
+      + '<span class="pw-digits-time pomo-time">' + time + '</span></div>'
+      + '<div class="w-track"><div class="w-track-fill" style="width:' + (pct * 100).toFixed(2) + '%"></div></div>'
+      + ctl + '</div>';
+  }
+  if (style === 'adhd') {
+    var col = _fpPipUrgency(snap.total > 0 ? snap.remaining / snap.total : null);
+    return '<div class="pomo-widget pw-adhd is-stack">'
+      + '<div class="adhd-disc pomo-adhd pomo-adhd-' + snap.phase + '" style="--adhd-d:' + discD + 'px;--adhd-c:' + col + '">'
+      + '<svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="fpipGrad" x1="0" y1="0" x2="0.85" y2="1">'
+      + '<stop offset="0%" stop-color="var(--adhd-c)" stop-opacity="1"/><stop offset="100%" stop-color="var(--adhd-c)" stop-opacity="0.58"/></linearGradient></defs>'
+      + '<circle class="adhd-ticks" cx="60" cy="60" r="57"/><circle class="adhd-track" cx="60" cy="60" r="50"/>'
+      + '<path class="adhd-fill" fill="url(#fpipGrad)" d="' + _fpPipSector(60, 60, 50, 0, pct * 360) + '"/></svg>'
+      + '<div class="adhd-center"><span class="pomo-time">' + time + '</span><span class="adhd-cap">left</span></div></div>'
+      + '<div class="pw-adhd-body"><span class="pomo-phase">' + label + '</span><span class="pomo-dots">' + dots + '</span>' + ctl + '</div></div>';
+  }
+  if (style === 'bar') {
+    return '<div class="pomo-widget pw-bar">'
+      + '<div class="pw-bar-top"><span class="pw-bar-time pomo-time">' + time + '</span>'
+      + '<span class="pomo-phase">' + label + '</span></div>'
+      + '<div class="pw-bar-track"><div class="pw-bar-fill" style="width:' + (pct * 100).toFixed(2) + '%"></div></div>'
+      + ctl + '</div>';
+  }
+  if (style === 'calm') {
+    return '<div class="pomo-widget pw-calm">'
+      + '<span class="pw-calm-time pomo-time">' + time + '</span>'
+      + '<span class="pw-calm-phase pomo-phase">' + label + '</span>'
+      + ctl + '</div>';
+  }
+  return '<div class="pomo-widget pw-ring">'
+    + '<div class="pomo-ring pomo-ring-' + snap.phase + '" style="--pomo-ring-d:' + ringD + 'px">'
+    + '<svg viewBox="0 0 120 120"><circle class="pomo-ring-bg" cx="60" cy="60" r="52"/>'
+    + '<circle class="pomo-ring-fg" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="' + (326.73 * (1 - pct)).toFixed(2) + '"/></svg>'
+    + '<span class="pomo-time">' + time + '</span></div>'
+    + '<div class="pw-ring-body"><div class="pw-ring-head"><span class="pomo-phase">' + label + '</span><span class="pomo-dots">' + dots + '</span></div>'
+    + ctl + '</div></div>';
+}
+
+/* Only what the six designs do not already own: the frame, the tray, and the
+   restack for the two row-composed designs. Everything else is style.css. */
+var FP_PIP_CSS = [
+  '*{box-sizing:border-box;}',
+  'html,body{margin:0;padding:0;height:100%;overflow:hidden;background:transparent;}',
+  'body.fp-pip-page{font-family:var(--font-sans,system-ui,-apple-system,sans-serif);color:var(--text-primary);',
+  '  background:var(--surface-container-low,#111);-webkit-font-smoothing:antialiased;user-select:none;}',
+  '.fp-pip-card{display:flex;flex-direction:column;height:100vh;padding:10px 12px 12px;gap:7px;',
+  '  --w-hero:2.9rem;--w-hero-xl:3.4rem;--w-label:0.6rem;--w-ctl:0.7rem;--w-meta:0.56rem;--w-track:7px;}',
+  /* head */
+  '.fp-pip-head{display:flex;align-items:center;gap:7px;flex:0 0 auto;height:22px;}',
+  '.fp-pip-name{font-size:0.55rem;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:var(--text-tertiary);}',
+  '.fp-pip-count{font-size:0.55rem;font-weight:600;letter-spacing:0.1em;color:var(--text-tertiary);opacity:0.75;',
+  '  font-variant-numeric:tabular-nums;}',
+  '.fp-pip-spacer{flex:1 1 auto;}',
+  '.fp-pip-ico{width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0;',
+  '  border:none;border-radius:6px;background:transparent;color:var(--text-tertiary);cursor:pointer;transition:background 0.15s,color 0.15s;}',
+  '.fp-pip-ico:hover{background:color-mix(in srgb,var(--text-primary) 10%,transparent);color:var(--text-primary);}',
+  '.fp-pip-ico.is-on{color:var(--text-primary);background:color-mix(in srgb,var(--text-primary) 10%,transparent);}',
+  '.fp-pip-ico svg{width:13px;height:13px;}',
+  /* stage */
+  '.fp-pip-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}',
+  '.fp-pip-stage .pomo-widget{flex:1 1 auto;min-height:0;padding:0;}',
+  /* ── the restack ──────────────────────────────────────────────
+     A bubble is wide (246x106) and this canvas is tall (272x250). Ring and
+     disc are composed as a row with a control column beside them; here the
+     row becomes a stack, and the ring takes the width it can get. */
+  '.fp-pip-stage .pw-ring{flex-direction:column;gap:12px;justify-content:center;}',
+  '.fp-pip-stage .pw-ring .pomo-ring .pomo-time{font-size:calc(var(--pomo-ring-d,140px) * 0.25);}',
+  '.fp-pip-stage .pw-ring-body{align-items:center;gap:8px;}',
+  '.fp-pip-stage .pw-ring-body .w-act{align-self:center;}',
+  '.fp-pip-stage .pw-ring-head{display:flex;align-items:center;justify-content:center;gap:10px;}',
+  '.fp-pip-stage .pw-adhd .pw-adhd-body{align-items:center;gap:8px;}',
+  '.fp-pip-stage .pw-adhd.is-stack{gap:14px;}',
+  /* cycle's clock is a 1.25rem side note in a bubble, where the pips are the
+     hero. This window is read from across a desk, so the clock leads here. */
+  '.fp-pip-stage .pw-cycle-time{font-size:2.4rem;font-weight:500;letter-spacing:-0.02em;}',
+  /* the tall canvas wants a tight cluster, not controls pinned to the floor */
+  '.fp-pip-stage .pw-cycle .w-act,.fp-pip-stage .pw-bar .w-act,',
+  '.fp-pip-stage .pw-digits .w-act,.fp-pip-stage .pw-calm .w-act{margin-top:16px;}',
+  '.fp-pip-stage .pw-bar{gap:12px;}',
+  '.fp-pip-stage .pw-digits{justify-content:center;gap:14px;}',
+  '.fp-pip-stage .pw-digits-top{align-items:center;}',
+  '.fp-pip-stage .pw-digits-phase{text-align:center;}',
+  /* calm fades its only control to 35% — in an always-on-top window that is a
+     pause button nobody can find, so it stays at full strength here */
+  '.fp-pip-stage .pw-calm .w-act{opacity:1;}',
+  '.fp-pip-stage .pw-calm-time{font-size:clamp(2.6rem,32vh,4rem);}',
+  /* style.css grows every control to a thumb at <=640px; this window is 296px
+     wide but it is driven by a mouse */
+  '@media (max-width:640px){',
+  '  .fp-pip-page .w-ico{width:28px;height:28px;}',
+  '  .fp-pip-page .pw-ring .pomo-ring{width:var(--pomo-ring-d,84px);height:var(--pomo-ring-d,84px);}',
+  '  .fp-pip-page .w-ico svg{width:13px;height:13px;}',
+  '  .fp-pip-page .w-play{padding:5px 14px;font-size:0.7rem;}',
+  '  .fp-pip-page .pw-cycle-pips .pomo-dot{width:11px;height:11px;}',
+  '}',
+  /* tray */
+  '.fp-pip-tray{flex:0 0 auto;display:flex;flex-direction:column;gap:5px;max-height:0;opacity:0;',
+  '  overflow:hidden;transition:max-height 0.22s ease,opacity 0.16s ease,margin-top 0.22s ease;}',
+  '.fp-pip-tray.is-open{max-height:104px;opacity:1;margin-top:3px;}',
+  '.fp-pip-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;}',
+  '.fp-pip-len{display:flex;gap:5px;}',
+  '.fp-pip-chip{display:flex;align-items:center;justify-content:center;gap:5px;height:26px;padding:0 5px;min-width:0;',
+  '  border:1px solid var(--border-color);border-radius:7px;background:transparent;color:var(--text-secondary);',
+  '  font-family:inherit;font-size:0.58rem;font-weight:600;letter-spacing:0.02em;cursor:pointer;transition:border-color 0.15s,background 0.15s,color 0.15s;}',
+  '.fp-pip-chip svg{width:11px;height:11px;flex:0 0 auto;opacity:0.7;}',
+  '.fp-pip-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+  '.fp-pip-chip:hover{border-color:var(--primary);color:var(--text-primary);}',
+  '.fp-pip-chip.is-active{border-color:color-mix(in srgb,var(--bubble-accent,var(--primary)) 60%,transparent);',
+  '  background:color-mix(in srgb,var(--bubble-accent,var(--primary)) 16%,transparent);color:var(--text-primary);}',
+  '.fp-pip-chip.is-active svg{opacity:1;}',
+  '.fp-pip-len .fp-pip-chip{flex:1 1 0;}'
+].join('\n');
+
+function _fpPipPatch(doc, snap, style) {
+  var q = function(sel) { return doc.querySelector(sel); };
+  var t = q('.fp-pip-stage .pomo-time');
+  if (t) t.textContent = _fpFmt(snap.remaining);
+  var ph = q('.pomo-phase, .pw-digits-phase, .pw-calm-phase');
+  if (ph) {
+    var lbl = _fpPipPhaseLabel(snap.phase);
+    if (ph.classList.contains('pw-digits-phase')) lbl += ' \u00b7 session ' + ((snap.cycle | 0) + 1);
+    ph.textContent = lbl;
+  }
+  var pct = snap.total > 0 ? Math.min(1, Math.max(0, (snap.total - snap.remaining) / snap.total)) : 0;
+  var ring = q('.pomo-ring-fg');
+  if (ring) ring.style.strokeDashoffset = (326.73 * (1 - pct)).toFixed(2);
+  var fill = q('.pw-bar-fill, .w-track-fill');
+  if (fill) fill.style.width = (pct * 100).toFixed(2) + '%';
+  var disc = q('.adhd-fill');
+  if (disc) {
+    disc.setAttribute('d', _fpPipSector(60, 60, 50, 0, pct * 360));
+    var cardEl = doc.getElementById('fpPipCard');
+    if (cardEl) cardEl.style.setProperty('--adhd-c', _fpPipUrgency(snap.total > 0 ? snap.remaining / snap.total : null));
+  }
+  var cyc = snap.cycle | 0;
+  var done = (snap.phase !== 'focus' && cyc % 4 === 0 && cyc > 0) ? 4 : cyc % 4;
+  var dots = doc.querySelectorAll('.fp-pip-stage .pomo-dot');
+  for (var i = 0; i < dots.length; i++) dots[i].classList.toggle('pomo-dot-on', i < done);
+  var btn = q('[data-pip-action="toggle"]');
+  if (btn) {
+    btn.innerHTML = (snap.running ? FP_PAUSE_ICON : FP_PLAY_ICON) + '<span>' + (snap.running ? 'Pause' : 'Start') + '</span>';
+    btn.classList.toggle('is-running', !!snap.running);
+    btn.setAttribute('aria-label', snap.running ? 'Pause' : 'Start');
+  }
+  var count = doc.getElementById('fpPipCount');
+  if (count) count.textContent = (cyc % 4 + 1) + '/4';
+  var chips = doc.querySelectorAll('[data-pip-style]');
+  for (var c = 0; c < chips.length; c++) chips[c].classList.toggle('is-active', chips[c].getAttribute('data-pip-style') === style);
+  var lenBox = doc.getElementById('fpPipLen');
+  if (lenBox) {
+    lenBox.style.display = snap.bound ? 'none' : '';
+    if (!snap.bound) {
+      var lbs = lenBox.querySelectorAll('[data-pip-len]');
+      for (var k = 0; k < lbs.length; k++) {
+        var on = snap.phase === 'focus' && Math.round(snap.total / 60) === parseInt(lbs[k].getAttribute('data-pip-len'), 10);
+        lbs[k].classList.toggle('is-active', on);
+      }
+    }
+  }
+}
+
+function _fpPipRender(doc, force) {
+  if (!doc) return;
+  var stage = doc.getElementById('fpPipStage');
+  if (!stage) return;
+  var snap = _fpPipSnap();
+  if (!snap) return;
+  var style = FP_PIP_STYLES.indexOf(snap.style) >= 0 ? snap.style : 'ring';
+  var card = doc.getElementById('fpPipCard');
+  if (card) {
+    if (snap.accent) card.style.setProperty('--bubble-accent', snap.accent);
+    else card.style.removeProperty('--bubble-accent');
+  }
+  var w = stage.clientWidth || 272;
+  var h = stage.clientHeight || 220;
+  var ringD = Math.max(84, Math.round(Math.min(w - 56, h - 104, 168)));
+  var discD = Math.max(84, Math.round(Math.min(w - 64, h - 118, 168)));
+  var sig = style + '|' + snap.phase + '|' + (snap.cycle | 0) + '|' + ringD + '|' + discD;
+  if (force || sig !== _fpPipSig) {
+    _fpPipSig = sig;
+    stage.innerHTML = _fpPipBody(snap, style, ringD, discD);
+  }
+  _fpPipPatch(doc, snap, style);
+}
+
+function _fpPipAct(action) {
+  if (_fpPipUid && window.HavenPomo && window.HavenPomo.has(_fpPipUid)) {
+    if (action === 'toggle') window.HavenPomo.toggle(_fpPipUid);
+    else if (action === 'reset') window.HavenPomo.reset(_fpPipUid);
+    else if (action === 'skip') window.HavenPomo.skip(_fpPipUid);
+    return;
+  }
+  if (action === 'toggle') fpToggleRun();
+  else if (action === 'reset') fpReset();
+  else if (action === 'skip') fpSkipPhase();
+}
+
+function _fpPipBind(doc) {
+  doc.addEventListener('click', function(ev) {
+    var el = ev.target && ev.target.closest
+      ? ev.target.closest('[data-pip-action],[data-pip-style],[data-pip-len],#fpPipStyleBtn,#fpPipClose')
+      : null;
+    if (!el) return;
+    ev.preventDefault();
+    if (el.id === 'fpPipClose') { try { _fpPipWin.close(); } catch (e) {} return; }
+    if (el.id === 'fpPipStyleBtn') {
+      _fpPipTrayOpen = !_fpPipTrayOpen;
+      var tray = doc.getElementById('fpPipTray');
+      if (tray) tray.classList.toggle('is-open', _fpPipTrayOpen);
+      el.classList.toggle('is-on', _fpPipTrayOpen);
+      el.setAttribute('aria-expanded', _fpPipTrayOpen ? 'true' : 'false');
+      _fpPipSig = '';
+      _fpPipRender(doc);
+      return;
+    }
+    if (el.getAttribute('data-pip-style')) { _fpPipSetStyle(el.getAttribute('data-pip-style')); _fpPipSig = ''; _fpPipRender(doc, true); return; }
+    if (el.getAttribute('data-pip-len')) { _fpPipSetLength(parseInt(el.getAttribute('data-pip-len'), 10)); _fpPipRender(doc, true); return; }
+    _fpPipAct(el.getAttribute('data-pip-action'));
+    _fpPipRender(doc);
+  });
+  doc.addEventListener('keydown', function(ev) {
+    if (ev.key !== ' ' && ev.key !== 'Spacebar') return;
+    var tag = (ev.target && ev.target.tagName) || '';
+    if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
+    ev.preventDefault();
+    _fpPipAct('toggle');
+    _fpPipRender(doc);
   });
 }
 
-function fpPopOut() {
+function fpPopOut(uid) {
   if (!window.documentPictureInPicture || typeof window.documentPictureInPicture.requestWindow !== 'function') {
     if (typeof showToast === 'function') showToast('Pop-out is not supported in this browser', 'info', 4000);
     return;
   }
-  window.documentPictureInPicture.requestWindow({ width: 250, height: 275 }).then(function(pip) {
+  if (_fpPipWin && !_fpPipWin.closed) { try { _fpPipWin.focus(); } catch (e) {} return; }
+  /* opened from a widget -> that widget's session; opened from the footer ->
+     the first pomodoro on the page, if there is one */
+  var bind = (uid && uid !== '1') ? uid : null;
+  if (!bind && window.HavenPomo && typeof window.HavenPomo.first === 'function') bind = window.HavenPomo.first();
+  window.documentPictureInPicture.requestWindow({ width: 296, height: 340 }).then(function(pip) {
     _fpPipWin = pip;
+    _fpPipUid = bind;
     var doc = pip.document;
-    doc.title = 'Focus';
-    doc.documentElement.className = document.documentElement.className || '';
-    doc.head.innerHTML = '<meta charset="utf-8"><title>Focus</title><style>' + FP_PIP_CSS + '</style>';
+    var root = document.documentElement;
+    doc.title = 'Pomodoro';
+    doc.documentElement.className = root.className || '';
+    if (root.getAttribute('style')) doc.documentElement.setAttribute('style', root.getAttribute('style'));
+    doc.head.innerHTML = '<meta charset="utf-8"><title>Pomodoro</title>';
+    /* the app's own stylesheets, so the six designs are the app's six designs
+       (fonts included) and a change there lands here for free */
+    var links = document.head.querySelectorAll('link[rel="stylesheet"]');
+    for (var i = 0; i < links.length; i++) {
+      var l = doc.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = links[i].href;
+      doc.head.appendChild(l);
+    }
+    var st = doc.createElement('style');
+    st.textContent = FP_PIP_CSS;
+    doc.head.appendChild(st);
     doc.body.className = 'fp-pip-page';
-    doc.body.innerHTML = FP_PIP_HTML;
-    doc.getElementById('fpPipStart')?.addEventListener('click', function() { fpToggleRun(); fpPiPRender(doc); });
-    doc.getElementById('fpPipReset')?.addEventListener('click', function() { fpReset(); fpPiPRender(doc); });
-    doc.getElementById('fpPipSkip')?.addEventListener('click', function() { fpSkipPhase(); fpPiPRender(doc); });
-    doc.getElementById('fpPipClose')?.addEventListener('click', function() { try { pip.close(); } catch (e) {} });
-    doc.getElementById('fpPipPresets')?.addEventListener('click', function(ev) {
-      var b = ev.target.closest('.fp-pip-preset'); if (!b) return;
-      var mins = _fpNum(b.dataset.mins, 25);
-      if (_fpState && (_fpState.isRunning || (_fpState.elapsedSeconds || 0) > 0)) return;
-      _fpState = _fpDefaults();
-      _fpState.totalMinutes = mins;
-      _fpSave(_fpState); fpPiPRender(doc);
+    doc.body.innerHTML = _fpPipShell();
+    _fpPipBind(doc);
+    _fpPipSig = '';
+    _fpPipTrayOpen = false;
+    _fpPipRender(doc, true);
+    var iv = setInterval(function() { _fpPipRender(doc); }, 250);
+    pip.addEventListener('pagehide', function() {
+      clearInterval(iv);
+      _fpPipWin = null;
+      _fpPipUid = null;
+      _fpPipSig = '';
+      _fpPipTrayOpen = false;
     });
-    var pipInterval = setInterval(function() { fpPiPRender(doc); }, 500);
-    pip.addEventListener('pagehide', function() { clearInterval(pipInterval); _fpPipWin = null; });
-    fpPiPRender(doc);
   }).catch(function() {
     if (typeof showToast === 'function') showToast('Pop-out could not be opened', 'error', 4000);
   });
