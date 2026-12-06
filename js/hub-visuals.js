@@ -5641,7 +5641,14 @@ function renderHubBento() {
       if (!bubble) { if (hubEditMode) e.preventDefault(); return; }
       var uid = bubble.dataset.bubble;
       var _zoomItem = (hubContent.bentoLayout || []).find(function(i) { return i.uid === uid; });
-      var _zoomHtml = (_zoomItem && _zoomItem.t === 'images')
+      var _isImage = !!(_zoomItem && _zoomItem.t === 'images');
+      /* Image is the only type with a menu outside edit mode, so Remove has to
+         exist there too. Its style list lives in IMG_STYLE_LIST and is not
+         registered in WIDGET_STYLES, which used to gate the entire edit menu —
+         that is why right-clicking an image never offered Remove or Duplicate. */
+      var _removeHtml = '<button class="hub-menu-panel-item hub-menu-panel-item-danger" data-action="remove" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Remove</button>';
+      var _dupHtml = '<button class="hub-menu-panel-item" data-action="duplicate" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Duplicate</button>';
+      var _zoomHtml = _isImage
         ? '<button class="hub-menu-panel-item" data-action="zoom" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>Zoom</button>'
         : '';
       var _styleHtml = (_zoomItem && WIDGET_STYLES[_zoomItem.t])
@@ -5655,7 +5662,7 @@ function renderHubBento() {
       var gridRect = grid.getBoundingClientRect();
       var menu = document.createElement('div');
       menu.className = 'bento-context-menu';
-      var mw = 200, mh = hubEditMode ? (_zoomHtml ? 230 : 190) : 80;
+      var mw = 200, mh = hubEditMode ? 230 : (_zoomHtml ? 140 : 80);
       var ml = Math.min(Math.max(e.clientX - gridRect.left, 4), gridRect.width - mw - 4);
       var mt = Math.min(Math.max(e.clientY - gridRect.top, 4), gridRect.height - mh - 4);
       menu.style.left = ml + 'px';
@@ -5663,9 +5670,8 @@ function renderHubBento() {
       menu.innerHTML =
         '<div class="hub-menu-panel-label">Widget</div>' +
         _zoomHtml +
-        ((hubEditMode && _zoomItem && WIDGET_STYLES[_zoomItem.t]) ? '<button class="hub-menu-panel-item" data-action="style" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.43-.68-.43-1.12A1.68 1.68 0 0 1 14.46 16h2.08A5.46 5.46 0 0 0 22 10.48C21.94 5.34 17.2 2 12 2z"/></svg>Style</button>' +
-        '<button class="hub-menu-panel-item" data-action="duplicate" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>Duplicate</button>' +
-        '<button class="hub-menu-panel-item hub-menu-panel-item-danger" data-action="remove" data-uid="' + uid + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>Remove</button>' : _styleHtml);
+        _styleHtml +
+        (hubEditMode ? (_dupHtml + _removeHtml) : (_isImage ? _removeHtml : ''));
       grid.appendChild(menu);
 
       // Close menu on click anywhere else
