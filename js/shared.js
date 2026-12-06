@@ -2069,6 +2069,8 @@ function expandRecurringTasks(dateStart, dateEnd) {
     // Intercept sidebar nav + gallery card clicks for fade-out
     document.querySelectorAll('.hub-snav-item').forEach(item => {
       item.addEventListener('click', function(e) {
+        // Edit-mode controls live inside the link — they must not navigate.
+        if (e.target.closest && e.target.closest('.snav-eye-btn, .snav-grip')) return;
         const href = this.getAttribute('href');
         if (!href || href === location.pathname.split('/').pop()) return;
         e.preventDefault();
@@ -2110,7 +2112,7 @@ function initMobileBottomNav() {
     clone.classList.remove('active');
     if (href === currentPage) clone.classList.add('active');
     // Remove drag handles, hide buttons, etc.
-    clone.querySelectorAll('.snav-drag-handle, .snav-hide-btn').forEach(function(el) { el.remove(); });
+    clone.querySelectorAll('.snav-drag-handle, .snav-hide-btn, .snav-grip, .snav-eye-btn').forEach(function(el) { el.remove(); });
     // Add bottom bar specific class
     clone.classList.add('hub-mbb-item');
     nav.appendChild(clone);
@@ -6220,17 +6222,23 @@ function applySidebarConfig() {
 
   // Apply saved order � reorder the nav items
   if (config.order && config.order.length > 0) {
-    const items = stagger.querySelectorAll('.hub-snav-item');
+    const items = [...stagger.querySelectorAll('.hub-snav-item')];
     const itemMap = {};
     items.forEach(item => {
       const href = item.getAttribute('href');
       if (href) itemMap[href] = item;
     });
     // Reorder based on saved order (only for items that exist in both)
+    const placed = {};
     for (const href of config.order) {
       const item = itemMap[href];
-      if (item) stagger.appendChild(item);
+      if (item) { stagger.appendChild(item); placed[href] = true; }
     }
+    // Pages that appeared after the order was saved keep their place at the end
+    items.forEach(item => {
+      const href = item.getAttribute('href');
+      if (href && !placed[href]) stagger.appendChild(item);
+    });
   }
 
   // Apply saved visibility (true = hidden)
@@ -6270,95 +6278,143 @@ function applySidebarConfig() {
   renderSidebarImages();
 }
 
+const SNAV_EYE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const SNAV_EYE_OFF_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+const SNAV_GRIP_SVG = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="7" r="1.2"/><circle cx="7" cy="7" r="1.2"/><circle cx="3" cy="11" r="1.2"/><circle cx="7" cy="11" r="1.2"/></svg>';
+
+// The eye toggle on each row shows / hides that page in the sidebar
+document.addEventListener('click', function(e) {
+  const eye = e.target.closest('.snav-eye-btn');
+  if (!eye) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const item = eye.closest('.hub-snav-item');
+  if (!item) return;
+  const href = item.getAttribute('href');
+  const config = loadSidebarConfig();
+  if (!config.visibility) config.visibility = {};
+  const isHidden = config.visibility[href] !== true;
+  config.visibility[href] = isHidden;
+  saveSidebarConfig(config);
+  item.classList.toggle('snav-item-hidden', isHidden);
+  eye.classList.toggle('is-off', isHidden);
+  eye.innerHTML = isHidden ? SNAV_EYE_OFF_SVG : SNAV_EYE_SVG;
+  eye.title = isHidden ? 'Show in sidebar' : 'Hide from sidebar';
+  eye.setAttribute('aria-label', eye.title);
+});
+
 function toggleSidebarEditMode() {
   sidebarEditMode = !sidebarEditMode;
   document.documentElement.classList.toggle('sidebar-edit-mode', sidebarEditMode);
   const btn = document.getElementById('hubSidebarEditBtn');
-  if (btn) btn.classList.toggle('active', sidebarEditMode);
+  if (btn) {
+    btn.classList.toggle('active', sidebarEditMode);
+    btn.title = sidebarEditMode ? 'Done editing' : 'Edit sidebar';
+    btn.setAttribute('aria-label', btn.title);
+  }
 
   if (sidebarEditMode) {
     renderSidebarEditControls();
     renderSidebarImages();
-    showToast('? Sidebar edit ON � drag to reorder, click ? to hide', 'info', 2500);
+    showToast('Editing sidebar', 'info', 1500);
   } else {
     removeSidebarEditControls();
     renderSidebarImages();
-    showToast('Sidebar edit OFF', 'info', 1500);
+    showToast('Sidebar updated', 'info', 1500);
   }
 }
 
 function renderSidebarEditControls() {
+  const nav = document.querySelector('.hub-sidebar-nav');
   const stagger = document.querySelector('.hub-snav-stagger');
-  if (!stagger) return;
+  if (!nav || !stagger) return;
 
-  // Remove any existing edit controls first
   removeSidebarEditControls();
 
-  // Add drag handle + hide toggle to each nav item (except custom links)
+  // The Done button lives on the existing section header row — no extra bar.
+  const sectionLabel = nav.querySelector('.hub-sidebar-section-label');
+  if (sectionLabel) {
+    const done = document.createElement('button');
+    done.type = 'button';
+    done.className = 'snav-edit-done';
+    done.textContent = 'Done';
+    done.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleSidebarEditMode();
+    });
+    sectionLabel.appendChild(done);
+  }
+
+  const config = loadSidebarConfig();
   stagger.querySelectorAll('.hub-snav-item').forEach(item => {
-    // Drag handle
-    const handle = document.createElement('span');
-    handle.className = 'snav-drag-handle';
-    handle.innerHTML = '?';
-    handle.draggable = true;
-    handle.title = 'Drag to reorder';
-    item.prepend(handle);
-
-    // Hide toggle
-    const hideBtn = document.createElement('button');
-    hideBtn.className = 'snav-hide-btn';
     const href = item.getAttribute('href');
-    const config = loadSidebarConfig();
-    const isHidden = config.visibility && config.visibility[href] === true;
-    hideBtn.innerHTML = isHidden ? '?' : '?';
-    hideBtn.title = isHidden ? 'Show in sidebar' : 'Hide from sidebar';
-    item.appendChild(hideBtn);
+    const isHidden = !!(config.visibility && config.visibility[href] === true);
 
-    // If hidden, dim it
-    if (isHidden) {
-      item.style.display = '';
-      item.style.opacity = '0.35';
-    }
+    item.setAttribute('draggable', 'true');
+    item.classList.toggle('snav-item-hidden', isHidden);
+    if (isHidden) item.style.display = '';
+
+    const grip = document.createElement('span');
+    grip.className = 'snav-grip';
+    grip.setAttribute('aria-hidden', 'true');
+    grip.innerHTML = SNAV_GRIP_SVG;
+    item.insertBefore(grip, item.firstChild);
+
+    const eye = document.createElement('button');
+    eye.type = 'button';
+    eye.className = 'snav-eye-btn';
+    eye.classList.toggle('is-off', isHidden);
+    eye.setAttribute('draggable', 'false');
+    eye.innerHTML = isHidden ? SNAV_EYE_OFF_SVG : SNAV_EYE_SVG;
+    eye.title = isHidden ? 'Show in sidebar' : 'Hide from sidebar';
+    eye.setAttribute('aria-label', eye.title);
+    // Pressing the toggle must not start a row drag.
+    eye.addEventListener('mousedown', function () { eye.dataset.armed = '1'; });
+    eye.addEventListener('mouseup', function () { delete eye.dataset.armed; });
+    item.appendChild(eye);
   });
 
-  // Add link button removed
-
-  // Setup drag events
   setupSidebarDrag();
-
-  // Show image edit controls (remove buttons + add button)
   renderSidebarImageEditControls();
 }
 
 function removeSidebarEditControls() {
-  document.querySelectorAll('.snav-drag-handle, .snav-hide-btn').forEach(el => el.remove());
-  // Reset opacity on hidden items
+  document.querySelectorAll('.snav-eye-btn').forEach(el => el.remove());
+  document.querySelectorAll('.snav-grip').forEach(el => el.remove());
+  document.querySelectorAll('.snav-edit-done').forEach(el => el.remove());
+  document.querySelectorAll('.hub-sidebar-image-remove, .hub-sidebar-image-toggle, .hub-sidebar-image-edit').forEach(el => el.remove());
+  const config = loadSidebarConfig();
   document.querySelectorAll('.hub-snav-item').forEach(item => {
+    item.removeAttribute('draggable');
+    item.classList.remove('snav-item-hidden', 'snav-dragging', 'snav-drag-over');
+    const href = item.getAttribute('href');
+    const isHidden = !!(config.visibility && config.visibility[href] === true);
+    item.style.display = isHidden ? 'none' : '';
     item.style.opacity = '';
   });
-  // Remove image remove buttons + add button
-  document.querySelectorAll('.hub-sidebar-image-remove, .hub-sidebar-image-toggle, .hub-sidebar-image-edit').forEach(el => el.remove());
 }
 
 let sidebarDragSrc = null;
 
 function setupSidebarDrag() {
-  const handles = document.querySelectorAll('.snav-drag-handle');
-  handles.forEach(handle => {
-    handle.addEventListener('dragstart', function(e) {
-      sidebarDragSrc = this.closest('.hub-snav-item');
+  const items = document.querySelectorAll('.hub-snav-item');
+  items.forEach(item => {
+    if (item.dataset.snavDrag) return;
+    item.dataset.snavDrag = '1';
+    item.addEventListener('dragstart', function(e) {
+      const eye = item.querySelector('.snav-eye-btn');
+      if (eye && eye.dataset.armed) { e.preventDefault(); delete eye.dataset.armed; return; }
+      sidebarDragSrc = this;
       e.dataTransfer.effectAllowed = 'move';
-      sidebarDragSrc.classList.add('snav-dragging');
+      try { e.dataTransfer.setData('text/plain', this.getAttribute('href') || ''); } catch (err) {}
+      this.classList.add('snav-dragging');
     });
-    handle.addEventListener('dragend', function() {
-      sidebarDragSrc?.classList.remove('snav-dragging');
+    item.addEventListener('dragend', function() {
+      this.classList.remove('snav-dragging');
       sidebarDragSrc = null;
       document.querySelectorAll('.snav-drag-over').forEach(el => el.classList.remove('snav-drag-over'));
     });
-  });
-
-  const items = document.querySelectorAll('.hub-snav-item');
-  items.forEach(item => {
     item.addEventListener('dragover', function(e) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
@@ -6445,6 +6501,7 @@ function renderSidebarImages() {
     container.classList.remove('collapsed');
   }
   // Render image items FIRST
+  var hasMedia = false;
   if (images.length > 0) {
     images.forEach(img => {
       var sidebarId = 'sidebar-' + currentPage;
@@ -6474,14 +6531,16 @@ function renderSidebarImages() {
         mediaHtml = isVideoUrl(url)
           ? '<video src="' + url + '" alt="' + label + '" data-image-id="' + sidebarId + '" autoplay muted loop playsinline preload="auto"></video>'
           : '<img src="' + url + '" alt="' + label + '" data-image-id="' + sidebarId + '">';
+        hasMedia = true;
       } else {
-        mediaHtml = '<div class="hub-sidebar-image-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:16px;height:16px;opacity:0.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Use visual to add image</span></div>';
+        var emptyLabel = sidebarEditMode ? 'Add image' : 'Use visual to add image';
+        mediaHtml = '<div class="hub-sidebar-image-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:16px;height:16px;opacity:0.5"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>' + emptyLabel + '</span></div>';
       }
       item.innerHTML = mediaHtml +
         '<span class="hub-sidebar-image-label">' + label + '</span>';
       // Click: in Visuals edit mode ? image picker
       item.addEventListener('click', function() {
-        if (state.editMode) {
+        if (state.editMode || sidebarEditMode) {
           openImagePicker(sidebarId);
         }
       });
@@ -6495,11 +6554,13 @@ function renderSidebarImages() {
   // --- RESIZE HANDLE (at top of images container, sticking to image) ---
   var oldHandle = document.querySelector('.hub-sidebar-image-resize-handle');
   if (oldHandle) oldHandle.remove();
-  const handle = document.createElement('div');
-  handle.className = 'hub-sidebar-image-resize-handle';
-  handle.innerHTML = '<div class="hub-sidebar-image-resize-handle-dots"><span></span><span></span><span></span></div>';
-  container.insertBefore(handle, container.firstChild);
-  setupSidebarImageResize(container, handle);
+  if (hasMedia) {
+    const handle = document.createElement('div');
+    handle.className = 'hub-sidebar-image-resize-handle';
+    handle.innerHTML = '<div class="hub-sidebar-image-resize-handle-dots"><span></span><span></span><span></span></div>';
+    container.insertBefore(handle, container.firstChild);
+    setupSidebarImageResize(container, handle);
+  }
   // -------------------------------------------------------------------
 }
 
@@ -6508,6 +6569,8 @@ function renderSidebarImageEditControls() {
   if (!container) return;
   container.querySelectorAll('.hub-sidebar-image-item').forEach(function(item) {
     if (item.querySelector('.hub-sidebar-image-remove')) return;
+    // An empty placeholder has nothing to replace, hide or remove.
+    if (!item.querySelector('img, video')) return;
     // Replace/edit button
     const editBtn = document.createElement('button');
     editBtn.className = 'hub-sidebar-image-edit';
@@ -6528,7 +6591,7 @@ function renderSidebarImageEditControls() {
       var found = cfg.images.find(function(i) { return i.id === imgId; });
       if (found && found.hidden) isHidden = true;
     }
-    toggleBtn.innerHTML = isHidden ? '?' : '?';
+    toggleBtn.innerHTML = isHidden ? SNAV_EYE_OFF_SVG : SNAV_EYE_SVG;
     toggleBtn.title = isHidden ? 'Show in sidebar' : 'Hide from sidebar';
     toggleBtn.addEventListener('click', function(e) {
       e.stopPropagation();
@@ -6538,8 +6601,9 @@ function renderSidebarImageEditControls() {
     // Remove button
     const removeBtn = document.createElement('button');
     removeBtn.className = 'hub-sidebar-image-remove';
-    removeBtn.innerHTML = '�';
+    removeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
     removeBtn.title = 'Remove image';
+    removeBtn.setAttribute('aria-label', 'Remove image');
     removeBtn.addEventListener('click', function(e) {
       e.stopPropagation();
       removeSidebarImage(item.dataset.imageId);
@@ -10138,15 +10202,25 @@ if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', function() {
     positionAccessItems();
     initImageHoverGlow();
-    if (typeof renderSidebarImages === 'function') renderSidebarImages();
+    bootSidebarConfig();
   });
 } else {
   positionAccessItems();
   initImageHoverGlow();
-  if (typeof renderSidebarImages === 'function') renderSidebarImages();
+  bootSidebarConfig();
 }
 window.addEventListener('resize', positionAccessItems);
 window.positionAccessItems = positionAccessItems;
+
+// Apply the saved sidebar layout (order, hidden pages, custom links).
+// Cloud accounts hydrate their storage after boot, so the config is applied
+// once now and once more when the cloud blob has landed.
+function bootSidebarConfig() {
+  try { applySidebarConfig(); } catch (e) {}
+  if (typeof havenBoot === 'function') {
+    havenBoot(function () { try { applySidebarConfig(); } catch (e) {} });
+  }
+}
 
 // --- ACCESS HUB: apply user config from settings ------------
 function applyAccessHubConfig() {
