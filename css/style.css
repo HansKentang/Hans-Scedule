@@ -2948,7 +2948,8 @@ html.dark .hub-hero-decor {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  text-decoration: none; font-size: 0.78rem; font-weight: 500;
+  text-decoration: none; font-family: var(--font-serif); font-size: 0.95rem; font-weight: 500;
+  letter-spacing: 0.005em;
   transition: all 250ms var(--curve);
   cursor: pointer; min-height: 32px;
   position: relative;
