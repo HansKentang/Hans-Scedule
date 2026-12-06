@@ -13473,7 +13473,7 @@ function setupHubEditEvents() {
     else if (field === 'todayTodos') { _todayTodosItems().push({ text: '', done: false }); saveHubContent(); renderHubBento(); setTimeout(() => { const els = document.querySelectorAll('.w-item-text[data-edit="todayTodos"]'); const last = els[els.length - 1]; if (last) { last.focus(); } }, 50); }
     else if (field === 'habits') { hubContent.habits.push(''); saveHubContent(); renderHubBento(); setTimeout(() => { const els = document.querySelectorAll('.hub-editable[data-edit="habits"]'); const last = els[els.length - 1]; if (last) { last.focus(); } }, 50); }
     else if (field === 'links') { hubContent.links.push({ label: '', url: '' }); saveHubContent(); renderHubBento(); setTimeout(() => { const els = document.querySelectorAll('.hub-editable[data-edit="links-label"]'); const last = els[els.length - 1]; if (last) { last.focus(); } }, 50); }
-    else if (field === 'countdown') { hubContent.countdown.push({ label: '', date: _hubTodayKey() }); saveHubContent(); renderHubBento(); }
+    else if (field === 'countdown') { var _cdNewIdx = hubContent.countdown.length; hubContent.countdown.push({ label: '', date: _hubTodayKey() }); saveHubContent(); renderHubBento(); setTimeout(function() { var _cdEl = document.querySelector('[data-cd-label="' + _cdNewIdx + '"]'); if (_cdEl) _cdEl.focus(); }, 50); }
     else if (field === 'homework') { hubContent.homework.push({ text: '', subject: '', due: '', priority: 'medium', done: false }); saveHubContent(); renderHubBento(); setTimeout(() => { const els = document.querySelectorAll('.w-item-text[data-edit="homework"]'); const last = els[els.length - 1]; if (last) { last.focus(); } }, 50); }
     else if (field === 'reading') { hubContent.reading.push({ title: '', author: '', done: false }); saveHubContent(); renderHubBento(); setTimeout(() => { const els = document.querySelectorAll('.w-rd-title[data-edit="reading-title"]'); const last = els[els.length - 1]; if (last) { last.focus(); } }, 50); }
   });
@@ -14367,26 +14367,11 @@ function setupHubEditEvents() {
       if (_ghGrid) _fetchGithub(_ghGrid);
       return;
     }
-    // Countdown date/label change
-    const cdDate = e.target.closest('[data-cd-date]');
-    if (cdDate) {
-      const idx = parseInt(cdDate.dataset.cdDate);
-      if (!isNaN(idx) && hubContent.countdown?.[idx] !== undefined) {
-        hubContent.countdown[idx].date = cdDate.value;
-        saveHubContent();
-        renderHubBento();
-      }
-      return;
-    }
-    const cdLabel = e.target.closest('[data-cd-label]');
-    if (cdLabel) {
-      const idx = parseInt(cdLabel.dataset.cdLabel);
-      if (!isNaN(idx) && hubContent.countdown?.[idx] !== undefined) {
-        hubContent.countdown[idx].label = cdLabel.value;
-        saveHubContent();
-      }
-      return;
-    }
+    /* Countdown editors are real <input>s, so they are wired to input/change
+       below, not to click. A click branch here saved the value that was
+       already in the field and then repainted the grid on that same click,
+       which deleted the input (and the native date picker hanging off it)
+       before anything could be typed. */
     const wrap = e.target.closest('[data-img-picker]');
     if (!wrap) return;
     if (!hubEditMode) return;
@@ -14407,6 +14392,39 @@ function setupHubEditEvents() {
     };
     openImagePicker(wrap.dataset.imgPicker);
   });
+
+  /* Countdown inline editors: save as the user types so a repaint triggered by
+     anything else on the canvas can never roll the text back. The date only
+     repaints once it is committed (change), because a repaint mid-pick would
+     close the picker the user is still clicking through. */
+  document.querySelector('.bento-grid')?.addEventListener('input', function(e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-cd-label], [data-cd-date]') : null;
+    if (!el || !hubEditMode) return;
+    var isDate = el.hasAttribute('data-cd-date');
+    var idx = parseInt(isDate ? el.dataset.cdDate : el.dataset.cdLabel, 10);
+    if (isNaN(idx) || !Array.isArray(hubContent.countdown) || !hubContent.countdown[idx]) return;
+    hubContent.countdown[idx][isDate ? 'date' : 'label'] = el.value;
+    saveHubContent();
+  });
+
+  document.querySelector('.bento-grid')?.addEventListener('change', function(e) {
+    var el = e.target && e.target.closest ? e.target.closest('[data-cd-date]') : null;
+    if (!el || !hubEditMode) return;
+    var idx = parseInt(el.dataset.cdDate, 10);
+    if (isNaN(idx) || !Array.isArray(hubContent.countdown) || !hubContent.countdown[idx]) return;
+    hubContent.countdown[idx].date = el.value;
+    saveHubContent();
+    renderHubBento();
+  });
+
+  document.querySelector('.bento-grid')?.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    var el = e.target && e.target.closest ? e.target.closest('[data-cd-label]') : null;
+    if (!el) return;
+    e.preventDefault();
+    el.blur();
+  });
+
   document.querySelector('.bento-grid')?.addEventListener('error', function(e) {
     var vEl = e.target && e.target.closest ? e.target.closest('video[data-image-id]') : null;
     if (!vEl || !vEl.closest('.bento-img-wrap')) return;

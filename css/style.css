@@ -17501,8 +17501,23 @@ img[data-image-id][src=""], video[data-image-id][src=""] { display: none !import
 
 /* ── shared editor + empty ─────────────────────────────────── */
 .cd-edit-row { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
-.cd-edit-row .w-cd-label-input { flex: 1; min-width: 0; }
-.cd-edit-row .w-cd-date-input { flex: 0 0 auto; max-width: 112px; }
+.cd-edit-row .w-cd-label-input { flex: 1 1 70px; min-width: 44px; }
+/* The shared date picker wraps every input[type=date] in .dp-wrap and swaps in
+   a .dp-trigger pill padded for a modal form. In a 280px tile that pill ate the
+   whole row and left the name field 0-34px wide, so keep it inline here. */
+.cd-edit-row .dp-wrap { flex: 0 1 auto; min-width: 0; max-width: 118px; }
+.cd-edit-row .dp-trigger { padding: 2px 6px; gap: 4px; border-radius: 6px; font-size: 0.65rem;
+  border-color: var(--border-subtle); background: var(--surface-container); }
+.cd-edit-row .dp-trigger-icon { width: 11px; height: 11px; }
+.cd-edit-row .dp-trigger-caret { display: none; }
+.cd-edit-row .w-cd-date-input:not(.dp-native) { flex: 0 1 auto; min-width: 0; max-width: 104px; }
+/* Tear-off and ring hold the editor in a ~130px side column — no room for a
+   date label, so the trigger collapses to its calendar icon. */
+.cd-tear-info .dp-wrap, .cd-ring-side .dp-wrap { flex: 0 0 auto; }
+.cd-tear-info .dp-trigger-label, .cd-ring-side .dp-trigger-label { display: none; }
+/* A list longer than the tile used to paint straight over the Add button, so
+   the last rows could not be clicked. Keep them inside the wrap instead. */
+.cd-wrap.cd-timeline { overflow-y: auto; }
 .cd-edit-row .hub-edit-item-btn.del { flex: none; }
 .cd-tl-edit { padding: 3px 0; border-bottom: 1px solid var(--border-subtle); }
 .cd-empty { align-items: center; justify-content: center; gap: 2px; text-align: center; }
